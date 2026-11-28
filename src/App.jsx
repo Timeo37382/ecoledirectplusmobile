@@ -92,6 +92,55 @@ const lsIdName = "encryptedUserIds"
  * reconnecter sans mot de passe ni double authentification.
  */
 const DEVICE_UUID_KEY = "edp-device-uuid";
+/*
+ * Compte invite : les devoirs d'exemple (src/data/homeworks.json, mars 2024)
+ * sont places sur les prochains jours de cours, avec un contenu detaille pour
+ * chaque jour (avant : un seul jour detaille, les autres restaient en
+ * chargement).
+ */
+function guestHomeworkDates(count) {
+    const dates = [];
+    const day = new Date();
+    while (dates.length < count) {
+        day.setDate(day.getDate() + 1);
+        if (day.getDay() !== 0 && day.getDay() !== 6) dates.push(getISODate(new Date(day)));
+    }
+    return dates;
+}
+
+function buildGuestHomeworks(raw) {
+    const entries = Object.entries(raw ?? {});
+    const dates = guestHomeworkDates(entries.length);
+    const today = getISODate(new Date());
+    return Object.fromEntries(entries.map(([, tasks], index) => [dates[index], tasks.map((task) => ({ ...task, donneLe: today }))]));
+}
+
+const GUEST_HOMEWORK_CONTENTS = [
+    "Exercices 12 à 15 page 84.",
+    "Apprendre la leçon et compléter la fiche de révision.",
+    "Rédiger l'introduction du commentaire de texte.",
+    "Préparer l'exposé oral (5 minutes) sur le thème vu en classe.",
+];
+
+function buildGuestHomeworkDay(date, guestHomeworks) {
+    const encode = (html) => btoa(unescape(encodeURIComponent(html)));
+    return (guestHomeworks[date] ?? []).map((task, index) => ({
+        codeMatiere: task.codeMatiere,
+        matiere: task.matiere,
+        id: task.idDevoir,
+        interrogation: task.interrogation,
+        nomProf: "M. Dupont",
+        aFaire: {
+            idDevoir: task.idDevoir,
+            contenu: encode(`<p>${task.interrogation ? "Contrôle : réviser le chapitre en cours et refaire les exercices corrigés." : GUEST_HOMEWORK_CONTENTS[index % GUEST_HOMEWORK_CONTENTS.length]}</p>`),
+            donneLe: task.donneLe,
+            effectue: task.effectue,
+            documents: [],
+            contenuDeSeance: { contenu: "", documents: [] },
+        },
+    }));
+}
+
 // Telechargements de fichiers en cours (voir la classe File dans App).
 const PENDING_FILE_FETCHES = new WeakMap();
 const RELOGIN_TOKEN_KEY = "edp-relogin-token";
@@ -2324,11 +2373,12 @@ export default function App({ edpFetch }) {
         if (accountsListState[activeAccount].firstName === "Guest") {
             if (date === "incoming") {
                 import("./data/homeworks.json").then((module) => {
-                    changeUserData("sortedHomeworks", sortNextHomeworks(module.data))
+                    changeUserData("sortedHomeworks", sortNextHomeworks(buildGuestHomeworks(module.data)))
                 })
             } else {
-                import("./data/detailed_homeworks.json").then((module) => {
-                    changeUserData("sortedHomeworks", { ...getUserData("sortedHomeworks"), ...sortDayHomeworks({ [module.data.date]: module.data.matieres }) })
+                import("./data/homeworks.json").then((module) => {
+                    const day = getISODate(date);
+                    changeUserData("sortedHomeworks", { ...getUserData("sortedHomeworks"), ...sortDayHomeworks({ [day]: buildGuestHomeworkDay(day, buildGuestHomeworks(module.data)) }) })
                 })
             }
             abortControllers.current.splice(abortControllers.current.indexOf(controller), 1);
@@ -2388,12 +2438,13 @@ export default function App({ edpFetch }) {
         if (accountsListState[activeAccount].firstName === "Guest") {
             if (date === "incoming") {
                 const module = await import("./data/homeworks.json");
-                changeUserData("sortedHomeworks", sortNextHomeworks(module.data));
+                changeUserData("sortedHomeworks", sortNextHomeworks(buildGuestHomeworks(module.data)));
             } else {
-                const module = await import("./data/detailed_homeworks.json");
+                const module = await import("./data/homeworks.json");
+                const day = getISODate(date);
                 changeUserData("sortedHomeworks", {
                     ...getUserData("sortedHomeworks"),
-                    ...sortDayHomeworks({ [module.data.date]: module.data.matieres })
+                    ...sortDayHomeworks({ [day]: buildGuestHomeworkDay(day, buildGuestHomeworks(module.data)) })
                 });
             }
             abortControllers.current.splice(abortControllers.current.indexOf(controller), 1);

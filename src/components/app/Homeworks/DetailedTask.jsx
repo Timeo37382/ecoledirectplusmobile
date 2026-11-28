@@ -1,7 +1,8 @@
-import { useEffect, useRef, useContext } from "react"
+import { useEffect, useRef, useContext, useMemo } from "react"
 import ContentLoader from "react-content-loader"
 import EncodedHTMLDiv from "../../generic/CustomDivs/EncodedHTMLDiv"
-import CheckBox from "../../generic/UserInputs/CheckBox"
+import DoneButton from "./DoneButton"
+import { readSubjectColors, subjectAccent } from "./homeworkUi"
 import { AppContext } from "../../../App"
 import { applyZoom, getZoomedBoudingClientRect } from "../../../utils/zoom";
 import { Link, useLocation, useNavigate } from "react-router-dom"
@@ -24,7 +25,9 @@ export default function DetailedTask({ task, userHomeworks, day, ...props }) {
     const isMouseInCheckBoxRef = useRef(false);
     const detailedTaskRef = useRef(null);
     const taskCheckboxRef = useRef(null);
-    const { actualDisplayTheme, fetchHomeworksDone, useUserSettings } = useContext(AppContext)
+    const { actualDisplayTheme, fetchHomeworksDone, useUserSettings, accountsListState, activeAccount } = useContext(AppContext)
+    const accountId = accountsListState?.[activeAccount]?.id
+    const subjectColors = useMemo(() => readSubjectColors(accountId), [accountId])
     const settings = useUserSettings();
     const homeworks = userHomeworks.get()
 
@@ -104,16 +107,16 @@ export default function DetailedTask({ task, userHomeworks, day, ...props }) {
     }
 
     return <>{(task?.content
-        ? <div ref={detailedTaskRef} onClick={(e) => {navigate(`#${day};${task.id}`); e.stopPropagation()}} className={`detailed-task ${task.isDone ? "done" : ""}`} id={"task-" + task.id} {...props} >
+        ? <div ref={detailedTaskRef} onClick={(e) => {navigate(`#${day};${task.id}`); e.stopPropagation()}} className={`detailed-task with-subject-color ${task.isDone ? "done" : ""} ${task.isInterrogation ? "is-interrogation" : ""}`} id={"task-" + task.id} style={{ "--subject-color": subjectAccent(task, subjectColors) }} {...props} >
             <div className="task-header">
-                <CheckBox id={"task-cb-" + task.id} ref={taskCheckboxRef} label="Effectué" onChange={() => { checkTask(day, task) }} checked={task.isDone} onMouseEnter={() => isMouseInCheckBoxRef.current = true} onMouseLeave={() => isMouseInCheckBoxRef.current = false} />
                 <h4>
                     {task.subject.replace(". ", ".").replace(".", ". ")}
                 </h4>
+                <DoneButton ref={taskCheckboxRef} label checked={task.isDone} onToggle={() => checkTask(day, task)} />
             </div>
             <div className="task-subtitle">
+                {task.isInterrogation && <span className="interrogation-alert">Contrôle</span>}
                 {task.addDate && <span className="add-date">Donné le {(new Date(task.addDate)).toLocaleDateString("fr-FR")} par {settings.get("isStreamerModeEnabled") ? task.teacher.split(" ")[0] + " " + "-".repeat(task.teacher.length) : task.teacher}</span>}
-                {task.isInterrogation && <span className="interrogation-alert">évaluation</span>}
             </div>
             <EncodedHTMLDiv className="task-content" nonEncodedChildren={<CopyButton content={clearHTML(task.content, undefined, false).innerText} />} backgroundColor={actualDisplayTheme === "dark" ? "#40405b" : "#e4e4ff"} >{task.content}</EncodedHTMLDiv>
             <div className="task-footer">
@@ -123,7 +126,6 @@ export default function DetailedTask({ task, userHomeworks, day, ...props }) {
         </div>
         : <div className={`detailed-task`} {...props} >
             <div className="task-header">
-                <CheckBox id={"task-cb-" + crypto.randomUUID()} ref={taskCheckboxRef} label="Effectué" onChange={() => { }} checked={false} onMouseEnter={() => isMouseInCheckBoxRef.current = true} onMouseLeave={() => isMouseInCheckBoxRef.current = false} />
                 <h4>
                     <ContentLoader
                         animate={settings.get("displayMode") === "quality"}

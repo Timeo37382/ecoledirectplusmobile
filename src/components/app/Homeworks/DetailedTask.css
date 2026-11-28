@@ -154,3 +154,17 @@
     stroke: rgb(var(--text-color-alt));
 }
 
+
+
+/* Bouton "Fait" a droite du titre, jamais grise */
+.detailed-task .task-header h4 {
+    flex: 1;
+    min-width: 0;
+}
+
+.detailed-task .task-subtitle {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 6px 10px;
+}

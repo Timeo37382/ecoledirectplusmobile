@@ -311,3 +311,36 @@
         height: min(600px, 62vh);
     }
 }
+
+/* Compteur "2/3" des devoirs faits du jour */
+.notebook-day-header .notebook-day-count {
+    margin-left: auto;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background-color: rgba(var(--text-color-alt), 0.15);
+    font-size: var(--font-size-13);
+    font-weight: var(--font-weight-extra-bold);
+    color: rgb(var(--text-color-alt));
+}
+
+.notebook-day-header .notebook-day-count.complete {
+    background-color: rgba(var(--border-color-success), 0.2);
+    color: rgb(var(--border-color-success));
+}
+
+/* Interrupteur "A faire seulement" dans l'en-tete de la fenetre */
+.notebook-window-header {
+    gap: 14px;
+}
+
+.notebook-window-header .notebook-only-todo {
+    flex: 0 0 auto;
+    position: absolute;
+    right: 14px;
+    gap: 10px;
+}
+
+.notebook-window-header .notebook-only-todo .text-label {
+    font-size: var(--font-size-13);
+    color: rgb(var(--text-color-alt));
+}

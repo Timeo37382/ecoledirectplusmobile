@@ -1,6 +1,7 @@
-import { useRef, useContext } from "react"
+import { useRef, useContext, useMemo } from "react"
 import { useLocation, useNavigate } from "react-router-dom";
-import CheckBox from "../../generic/UserInputs/CheckBox";
+import DoneButton from "./DoneButton";
+import { readSubjectColors, subjectAccent } from "./homeworkUi";
 import { AppContext } from "../../../App";
 import { applyZoom, getZoomedBoudingClientRect } from "../../../utils/zoom";
 
@@ -8,7 +9,9 @@ import "./Task.css";
 import ContentLoader from "react-content-loader";
 
 export default function Task({ day, task, userHomeworks, ...props }) {
-    const { actualDisplayTheme, fetchHomeworksDone, useUserSettings } = useContext(AppContext)
+    const { actualDisplayTheme, fetchHomeworksDone, useUserSettings, accountsListState, activeAccount } = useContext(AppContext)
+    const accountId = accountsListState?.[activeAccount]?.id
+    const subjectColors = useMemo(() => readSubjectColors(accountId), [accountId])
     const settings = useUserSettings();
     const isMouseInCheckBoxRef = useRef(false);
     const taskCheckboxRef = useRef(null);
@@ -68,14 +71,14 @@ export default function Task({ day, task, userHomeworks, ...props }) {
 
     return (
         task?.id
-            ? <div className={`task ${task.isDone ? "done" : ""}`} id={"task-" + task.id} onClick={handleTaskClick} onKeyDown={handleKeyDown} tabIndex={0} {...props} >
-                <CheckBox id={"task-cb-" + task.id} ref={taskCheckboxRef} onChange={() => { checkTask(day, task) }} checked={task.isDone} onMouseEnter={() => isMouseInCheckBoxRef.current = true} onMouseLeave={() => isMouseInCheckBoxRef.current = false} />
+            ? <div className={`task with-subject-color ${task.isDone ? "done" : ""} ${task.isInterrogation ? "is-interrogation" : ""}`} id={"task-" + task.id} onClick={handleTaskClick} onKeyDown={handleKeyDown} tabIndex={0} style={{ "--subject-color": subjectAccent(task, subjectColors) }} {...props} >
+                <DoneButton ref={taskCheckboxRef} checked={task.isDone} onToggle={() => checkTask(day, task)} />
                 <div className="task-title">
                     <h4>
                         {task.subject.replace(". ", ".").replace(".", ". ")}
                     </h4>
                     {task.addDate && <span className="add-date">Donné le {(new Date(task.addDate)).toLocaleDateString("fr-FR")}</span>}
-                    {task.isInterrogation && <span className="interrogation-alert">évaluation</span>}
+                    {task.isInterrogation && <span className="interrogation-alert">Contrôle</span>}
                 </div>
             </div>
             : <ContentLoader

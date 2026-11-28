@@ -11,6 +11,7 @@ import { applyZoom, getZoomedBoudingClientRect } from "../../../utils/zoom";
 import DetailedTask from "./DetailedTask";
 import DetailedSessionContent from "./DetailedSessionContent";
 import { canScroll } from "../../../utils/DOM";
+import { dayProgress, useOnlyTodo } from "./homeworkUi";
 
 import "./Notebook.css";
 export default function Notebook({ hideDateController = false }) {
@@ -31,6 +32,7 @@ export default function Notebook({ hideDateController = false }) {
     const [hasMouseMoved, setHasMouseMoved] = useState(false);
 
     const homeworks = userHomeworks.get();
+    const [onlyTodo] = useOnlyTodo();
     const hashParameters = location.hash.split(";")
     const selectedDate = hashParameters[0].slice(1)
 
@@ -322,10 +324,13 @@ export default function Notebook({ hideDateController = false }) {
             {homeworks
                 ? Object.keys(homeworks).length > 0/* && Object.values(homeworks).some(arr => arr.some(task => task.content))*/
                     ? Object.keys(homeworks).sort().map((el, index) => {
-                        const tasks = homeworks[el].filter(element => element.type === "task");
+                        const allTasks = homeworks[el].filter(element => element.type === "task");
+                        // "A faire seulement" : les devoirs faits sont masques (le compteur les compte toujours).
+                        const tasks = onlyTodo ? allTasks.filter((task) => !task.isDone) : allTasks;
                         const sessionContents = homeworks[el].filter(element => element.type === "sessionContent");
+                        const progress = dayProgress(homeworks[el]);
 
-                        const progression = tasks.filter((task) => task.isDone).length / tasks.length;
+                        const progression = allTasks.filter((task) => task.isDone).length / allTasks.length;
                         const elDate = new Date(el);
                         return (homeworks[el].length
                             ? <div className={`notebook-day ${selectedDate === el ? "selected" : ""}`} style={{ "--day-progression": `${progression * 100}%` }} onClick={() => !hasMouseMoved && navigate(`#${el};${(selectedDate === el ? hashParameters[1] : homeworks[el].find((item) => item.type === "task")?.id ?? homeworks[el][0].id)}${hashParameters.length === 3 ? ";" + hashParameters[2] : ""}`, { replace: true })} key={el} id={el} ref={selectedDate === el ? anchorElement : null}>
@@ -333,6 +338,7 @@ export default function Notebook({ hideDateController = false }) {
                                     <span className="notebook-day-date">
                                         <time dateTime={elDate.toISOString()}>{capitalizeFirstLetter(elDate.toLocaleDateString("fr-FR", { weekday: "long", month: "long", day: "numeric" }))}</time>
                                     </span>
+                                    {progress.total > 0 && <span className={`notebook-day-count${progress.done === progress.total ? " complete" : ""}`}>{progress.done}/{progress.total}</span>}
                                 </div>
                                 <hr />
                                 {/* <hr style={{ width: `${progression * 100}%`}} /> */}

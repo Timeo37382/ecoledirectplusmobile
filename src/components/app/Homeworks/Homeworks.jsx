@@ -12,6 +12,9 @@ import {
 
 import { AppContext } from "../../../App";
 import Notebook from "./Notebook";
+import MobileHomeworks from "./MobileHomeworks";
+import Switch from "../../generic/UserInputs/Switch";
+import { useOnlyTodo } from "./homeworkUi";
 import BottomSheet from "../../generic/PopUps/BottomSheet";
 import EncodedHTMLDiv from "../../generic/CustomDivs/EncodedHTMLDiv";
 import UpcomingAssignments from "./UpcomingAssignments";
@@ -34,7 +37,8 @@ const supposedNoSessionContent = [
 export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks }) {
     // States
 
-    const { useUserData } = useContext(AppContext);
+    const { useUserData, isTabletLayout } = useContext(AppContext);
+    const [onlyTodo, setOnlyTodo] = useOnlyTodo();
     const homeworks = useUserData("sortedHomeworks").get();
     const navigate = useNavigate();
     const location = useLocation();
@@ -75,8 +79,8 @@ export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks })
 
     // JSX
     return <>
-        <div id="homeworks">
-            <WindowsContainer name="homeworks">
+        <div id="homeworks" className={isTabletLayout ? "mobile-layout" : ""}>
+            {isTabletLayout ? <MobileHomeworks /> : <WindowsContainer name="homeworks">
                 <WindowsLayout direction="row" ultimateContainer={true}>
                     <WindowsLayout direction="column">
                         <Window>
@@ -106,15 +110,16 @@ export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks })
                         </Window>
                     </WindowsLayout>
                     <Window growthFactor={2.2} allowFullscreen={true} className="notebook-window">
-                        <WindowHeader>
+                        <WindowHeader className="notebook-window-header">
                             <h2>Cahier de texte</h2>
+                            <Switch id="homeworks-only-todo-desktop" className="notebook-only-todo" label={<span>À faire seulement</span>} checked={onlyTodo} onChange={(event) => setOnlyTodo(event.target.checked)} />
                         </WindowHeader>
                         <WindowContent id="notebook">
                             <Notebook />
                         </WindowContent>
                     </Window>
                 </WindowsLayout>
-            </WindowsContainer>
+            </WindowsContainer>}
         </div>
         {(hashParameters.length > 2 && hashParameters[2] === "s" && selectedTask) && (!supposedNoSessionContent.includes(selectedTask.sessionContent)
             ? <BottomSheet heading="Contenu de séance" onClose={() => { navigate(`${hashParameters[0]};${hashParameters[1]}`, { replace: true }) }}>
@@ -129,7 +134,7 @@ export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks })
                 </div>
                 <div className="file-scroller">
                     <div className="file-wrapper">
-                        <p className="file-subject">Note : maintenir pour télécharger</p>
+                        <p className="file-subject">Touche un fichier pour le télécharger</p>
                         {selectedTask.type === "task"
                             ? selectedTask.files.map((file) => <FileComponent key={file.id} file={file} />)
                             : selectedTask.sessionContentFiles.map((file) => <FileComponent key={file.id} file={file} />)}
@@ -145,7 +150,7 @@ export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks })
                 </div>
                 <div className="file-scroller">
                     <div className="file-wrapper">
-                        <p className="file-subject">Note : maintenir pour télécharger</p>
+                        <p className="file-subject">Touche un fichier pour le télécharger</p>
                         {selectedTask.sessionContentFiles.map((file) => <FileComponent key={file.id} file={file} />)}
                     </div>
                 </div>

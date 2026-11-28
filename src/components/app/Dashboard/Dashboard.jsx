@@ -141,7 +141,7 @@ export default function Dashboard({ fetchUserGrades, grades, fetchHomeworks, act
                 </div>
                 <div className="file-scroller">
                     <div className="file-wrapper">
-                        <p className="file-subject">Note : maintenir pour télécharger</p>
+                        <p className="file-subject">Touche un fichier pour le télécharger</p>
                         {selectedTask.type === "task"
                             ? selectedTask.files.map((file) => <FileComponent key={file.id} file={file} />)
                             : selectedTask.sessionContentFiles.map((file) => <FileComponent key={file.id} file={file} />)}

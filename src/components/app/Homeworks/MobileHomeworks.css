@@ -1,0 +1,247 @@
+/* Cahier de texte sur telephone / tablette. 1rem = 10px.
+ * Style des cartes : celui des Parametres / Vie scolaire. */
+
+.mobile-homeworks {
+    width: 100%;
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 18px clamp(10px, calc(4vw - 5px), 24px) 28px;
+    display: flex;
+    flex-flow: column nowrap;
+    gap: 16px;
+}
+
+/* - - - Bande des jours - - - */
+
+.mhw-strip {
+    display: flex;
+    flex-flow: row nowrap;
+    gap: 8px;
+    margin-inline: calc(-1 * clamp(10px, calc(4vw - 5px), 24px));
+    padding: 4px clamp(10px, calc(4vw - 5px), 24px) 6px;
+    overflow-x: auto; /* seule la bande defile, jamais la page */
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+}
+
+.mhw-strip::-webkit-scrollbar {
+    display: none;
+}
+
+.mhw-day {
+    flex: 0 0 52px;
+    min-height: 74px;
+    display: flex;
+    flex-flow: column nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border: 1px solid rgba(var(--border-color-0), 0.3);
+    border-radius: 16px;
+    background-color: rgba(var(--background-color-0), 0.35);
+    font: inherit;
+    cursor: pointer;
+    scroll-snap-align: center;
+    animation: mhw-pop-in .4s var(--timing-function-spring-effect) both;
+    animation-delay: calc(var(--order, 0) * 25ms);
+    transition: background-color .2s ease, border-color .2s ease, scale .12s ease;
+}
+
+.mhw-day:active {
+    scale: .94;
+}
+
+.mhw-day-name {
+    font-size: var(--font-size-12);
+    font-weight: var(--font-weight-semi-bold);
+    text-transform: capitalize;
+    color: rgb(var(--text-color-alt));
+}
+
+.mhw-day-number {
+    font-size: var(--font-size-20);
+    font-weight: var(--font-weight-extra-bold);
+    line-height: 1;
+    color: rgb(var(--text-color-main));
+}
+
+.mhw-day.today .mhw-day-number {
+    color: rgb(var(--border-color-1));
+}
+
+.mhw-day.selected {
+    border-color: rgb(var(--border-color-0));
+    background-color: rgb(var(--border-color-0));
+    box-shadow: 0 4px 14px rgba(var(--border-color-0), 0.45);
+}
+
+.mhw-day.selected :is(.mhw-day-name, .mhw-day-number) {
+    color: white;
+}
+
+.mhw-day-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: transparent;
+}
+
+.mhw-day-dot.task { background-color: rgb(var(--border-color-1)); }
+.mhw-day-dot.test { background-color: rgb(var(--text-color-soft-error-alt)); }
+.mhw-day-dot.done { background-color: rgb(var(--border-color-success)); }
+.mhw-day.selected .mhw-day-dot.task { background-color: white; }
+
+/* - - - Cartes - - - */
+
+.mhw-card {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid rgba(var(--border-color-0), 0.35);
+    border-radius: 18px;
+    background-color: rgba(var(--background-color-0), 0.35);
+    animation: mhw-go-in .5s var(--timing-function-spring-effect) both;
+}
+
+.mhw-card-title,
+.mhw-section-title {
+    margin-bottom: 12px;
+    font-size: var(--font-size-13);
+    font-weight: var(--font-weight-extra-bold);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: rgb(var(--text-color-alt));
+}
+
+.mhw-section-title {
+    margin-top: 18px;
+}
+
+/* - - - Jour choisi - - - */
+
+.mhw-day-header {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.mhw-day-title {
+    min-width: 0;
+    display: flex;
+    flex-flow: column nowrap;
+}
+
+.mhw-day-relative {
+    font-size: var(--font-size-12);
+    font-weight: var(--font-weight-extra-bold);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: rgb(var(--border-color-1));
+}
+
+.mhw-day-title h2 {
+    font-size: var(--font-size-20);
+    font-weight: var(--font-weight-extra-bold);
+    color: rgb(var(--text-color-main));
+}
+
+.mhw-progress {
+    flex: 0 0 auto;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background-color: rgba(var(--text-color-alt), 0.15);
+    font-size: var(--font-size-13);
+    font-weight: var(--font-weight-extra-bold);
+    color: rgb(var(--text-color-alt));
+    white-space: nowrap;
+}
+
+.mhw-progress.complete {
+    background-color: rgba(var(--border-color-success), 0.2);
+    color: rgb(var(--border-color-success));
+}
+
+.mhw-filter {
+    margin: 12px 0 14px;
+    padding: 10px 0;
+    border-block: 1px solid rgba(var(--text-color-alt), 0.14);
+}
+
+.mhw-filter .switch .text-label {
+    font-size: var(--font-size-14);
+    color: rgb(var(--text-color-alt));
+}
+
+.mhw-tasks {
+    display: flex;
+    flex-flow: column nowrap;
+    gap: 10px;
+}
+
+.mhw-task-card {
+    min-width: 0;
+    padding: 14px;
+    border-radius: 14px;
+    background-color: rgba(var(--background-color-0), 0.45);
+    animation: mhw-rise-in .45s var(--timing-function-spring-effect) both;
+    animation-delay: calc(80ms + var(--order, 0) * 50ms);
+}
+
+/* Les cartes detaillees du cahier n'ont plus besoin de leur propre cadre ici. */
+.mhw-task-card .detailed-task {
+    max-width: none;
+    width: 100%;
+}
+
+.mhw-empty {
+    padding: 18px 4px;
+    text-align: center;
+    font-size: var(--font-size-14);
+    color: rgb(var(--text-color-alt));
+}
+
+/* - - - Controles a venir / calendrier - - - */
+
+.mhw-upcoming .upcoming-assignments-container {
+    display: flex;
+    flex-flow: column nowrap;
+    gap: 8px;
+}
+
+.mhw-upcoming,
+.mhw-calendar {
+    animation-delay: 80ms;
+}
+
+@keyframes mhw-go-in {
+    from { opacity: 0; scale: .9; }
+    to { opacity: 1; scale: 1; }
+}
+
+@keyframes mhw-pop-in {
+    from { opacity: 0; scale: .7; }
+    to { opacity: 1; scale: 1; }
+}
+
+@keyframes mhw-rise-in {
+    from { opacity: 0; translate: 0 10px; }
+    to { opacity: 1; translate: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mobile-homeworks * {
+        animation: none !important;
+    }
+}
+
+/* Couleur de la matiere : barre sur le bord gauche de la carte (la pastille
+ * devant le nom ne tenait pas a cote du bouton "Fait"). */
+.mhw-task-card .detailed-task.with-subject-color {
+    padding-left: 12px;
+    border-left: 4px solid var(--subject-color);
+}
+
+.mhw-task-card .detailed-task.with-subject-color h4::before {
+    display: none;
+}
