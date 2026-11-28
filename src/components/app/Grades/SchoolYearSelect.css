@@ -1,14 +1,19 @@
 /* Choix de l'annee scolaire des notes. 1rem = 10px. */
 
 .school-year-select {
-    /* Le menu ouvert doit passer au-dessus des periodes et des cartes. */
     position: relative;
-    z-index: 30;
     display: flex;
     flex-flow: row nowrap;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+}
+
+/* Au premier plan seulement quand la liste est ouverte (au-dessus des
+ * periodes et des cartes) : en permanence, il passait par-dessus le menu
+ * du profil. */
+.school-year-select:has(.drop-down-menu.focus) {
+    z-index: 30;
 }
 
 .school-year-select-label {
