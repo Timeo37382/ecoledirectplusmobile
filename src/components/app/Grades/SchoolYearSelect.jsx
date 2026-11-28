@@ -26,7 +26,7 @@ export default function SchoolYearSelect({ resetGrades, className = "" }) {
     const years = Array.from({ length: PAST_YEARS + 1 }, (_, index) => currentStart - index);
 
     const options = years.map((start) => (start === currentStart ? "current" : String(start)));
-    const labels = years.map((start) => `${start}-${start + 1}${start === currentStart ? " (en cours)" : ""}`);
+    const labels = years.map((start) => `${start}-${start + 1}`);
 
     // Menu de l'appli (la liste systeme du <select> detonnait).
     const onChange = (next) => {
