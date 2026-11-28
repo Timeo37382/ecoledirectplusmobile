@@ -1652,6 +1652,9 @@ export default function App({ edpFetch }) {
         ];
         resetUserData()
         setUserInfo(fakeToken, fakeAccountsList)
+        // Comme une vraie connexion : sans ca, l'invite restait "deconnecte"
+        // (fenetre de reconnexion par-dessus, pages Notes / Vie scolaire vides).
+        setIsLoggedIn(true)
     }
 
     function handleEdBan() {

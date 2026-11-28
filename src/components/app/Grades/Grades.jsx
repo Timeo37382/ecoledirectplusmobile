@@ -9,6 +9,7 @@ import Information from "./Information";
 import Strengths from "./Strengths";
 import Results from "./Results";
 import MobileResults from "./MobileResults";
+import MobileGrades from "./MobileGrades";
 
 import {
     WindowsContainer,
@@ -68,6 +69,40 @@ export default function Grades({ grades, fetchUserGrades, activeAccount, isLogge
 
     const streakWindow = <StreakScore key="streak" streakScore={(sortedGrades && sortedGrades[selectedPeriod]?.streak) ?? 0} streakHighScore={(sortedGrades && sortedGrades[selectedPeriod]?.maxStreak) ?? 0} />;
     const strengthsWindow = <Strengths key="strengths" sortedGrades={sortedGrades} activeAccount={activeAccount} selectedPeriod={selectedPeriod} />;
+
+    const detailsSheet = isMobileLayout && isGradeSelected && (
+        <BottomSheet
+            className="grade-details-sheet"
+            heading="Détails de la note"
+            firstResizingBreakpoint={1}
+            onClose={() => navigate("#", { replace: true })}
+        >
+            <Information sortedGrades={sortedGrades} activeAccount={activeAccount} selectedPeriod={selectedPeriod} />
+        </BottomSheet>
+    );
+
+    // Telephone / tablette : resultats d'abord (moyenne, evolution, matieres),
+    // serie et points forts ensuite.
+    if (isMobileLayout) {
+        return (
+            <div id="grades" className="mobile-grades">
+                <DOMSimulation>
+                    <MobileGrades sortedGrades={sortedGrades} selectedPeriod={selectedPeriod} setSelectedPeriod={setSelectedPeriod} />
+                </DOMSimulation>
+                <div className="mgr-extras">
+                    <WindowsContainer name="grades-mobile-extras">
+                        <WindowsLayout direction="column" ultimateContainer={true}>
+                            {streakWindow}
+                            {strengthsWindow}
+                        </WindowsLayout>
+                        {/* Le panneau contient une fenetre (Information) : il doit
+                            rester dans un WindowsContainer, sinon l'appli plante. */}
+                        {detailsSheet}
+                    </WindowsContainer>
+                </div>
+            </div>
+        );
+    }
 
     // JSX
     return (
