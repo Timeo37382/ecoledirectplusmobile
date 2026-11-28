@@ -178,6 +178,15 @@
     opacity: 0.75;
 }
 
+/* Toute la carte est cliquable */
+.detailed-task.interrogation-alert-clickable {
+    cursor: pointer;
+}
+.detailed-task.interrogation-alert-clickable:hover {
+    opacity: 1; /* reset: l'opacité ne doit pas baisser sur toute la carte */
+    filter: brightness(0.97);
+}
+
 .interrogation-popup-overlay {
     position: fixed;
     inset: 0;

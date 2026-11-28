@@ -108,32 +108,25 @@ export default function DetailedTask({ task, userHomeworks, day, ...props }) {
     }
 
     return <>{(task?.content
-        ? <div ref={detailedTaskRef} onClick={(e) => {navigate(`#${day};${task.id}`); e.stopPropagation()}} className={`detailed-task with-subject-color ${task.isDone ? "done" : ""} ${task.isInterrogation ? "is-interrogation" : ""}`} id={"task-" + task.id} style={{ "--subject-color": subjectAccent(task, subjectColors) }} {...props} >
+        ? <div ref={detailedTaskRef} onClick={(e) => { e.stopPropagation(); setInterrogationPopupOpen(true); }} className={`detailed-task with-subject-color interrogation-alert-clickable ${task.isDone ? "done" : ""} ${task.isInterrogation ? "is-interrogation" : ""}`} id={"task-" + task.id} style={{ "--subject-color": subjectAccent(task, subjectColors) }} {...props} >
             <div className="task-header">
                 <h4>
                     {task.subject.replace(". ", ".").replace(".", ". ")}
                 </h4>
-                <DoneButton ref={taskCheckboxRef} label checked={task.isDone} onToggle={() => checkTask(day, task)} />
+                <DoneButton ref={taskCheckboxRef} label checked={task.isDone} onToggle={(e) => { e && e.stopPropagation && e.stopPropagation(); checkTask(day, task); }} />
             </div>
             <div className="task-subtitle">
-                {task.isInterrogation && <span
-                    className="interrogation-alert interrogation-alert-clickable"
-                    onClick={(e) => { e.stopPropagation(); setInterrogationPopupOpen(true); }}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); setInterrogationPopupOpen(true); } }}
-                    title="Voir le détail du contrôle"
-                >Contrôle ↗</span>}
+                {task.isInterrogation && <span className="interrogation-alert">Contrôle</span>}
                 {task.addDate && <span className="add-date">Donné le {(new Date(task.addDate)).toLocaleDateString("fr-FR")} par {settings.get("isStreamerModeEnabled") ? task.teacher.split(" ")[0] + " " + "-".repeat(task.teacher.length) : task.teacher}</span>}
             </div>
 
-            {/* Pop-up contrôle */}
+            {/* Pop-up devoir / contrôle */}
             {interrogationPopupOpen && (
                 <div className="interrogation-popup-overlay" onClick={(e) => { e.stopPropagation(); setInterrogationPopupOpen(false); }}>
                     <div className="interrogation-popup" onClick={(e) => e.stopPropagation()}>
                         <div className="interrogation-popup-header">
                             <span className="interrogation-popup-subject">{task.subject.replace(". ", ".").replace(".", ". ")}</span>
-                            <span className="interrogation-alert">Contrôle</span>
+                            {task.isInterrogation && <span className="interrogation-alert">Contrôle</span>}
                             <button className="interrogation-popup-close" onClick={() => setInterrogationPopupOpen(false)} aria-label="Fermer">✕</button>
                         </div>
                         {task.addDate && <p className="interrogation-popup-date">Donné le {(new Date(task.addDate)).toLocaleDateString("fr-FR")} par {settings.get("isStreamerModeEnabled") ? task.teacher.split(" ")[0] + " " + "-".repeat(task.teacher.length) : task.teacher}</p>}
