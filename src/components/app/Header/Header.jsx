@@ -188,7 +188,7 @@ export default function Header({ currentEDPVersion, accountsList, setActiveAccou
             link: `/app/${activeAccount}/timetable`,
             icon: <TimetableIcon />,
             notifications: notifications?.timetable || 0,
-            isNew: true
+            isNew: false
         },
         {
             enabled: accountsList[activeAccount]?.modules?.filter((item) => item.code === "MESSAGERIE").map((item) => item.enable).includes(true) ?? true,
