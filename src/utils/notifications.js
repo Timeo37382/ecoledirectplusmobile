@@ -18,6 +18,7 @@ export const NOTIFICATION_TYPES = [
     { setting: "notifyMessages", type: "message", label: "Nouveau message" },
     { setting: "notifyHomeworks", type: "homework", label: "Nouveau devoir" },
     { setting: "notifySchoolLife", type: "schoollife", label: "Absence, retard ou punition" },
+    { setting: "notifyDocuments", type: "document", label: "Nouveau document" },
 ];
 
 const SNAPSHOT_PREFIX = "edp-updates-snapshot-";
@@ -93,11 +94,44 @@ function schoolLifeEvent(item, at) {
     };
 }
 
+/* ---------- Documents ---------- */
+
+// Categories de la reponse elevesDocuments.awp / familleDocuments.awp.
+const DOCUMENT_CATEGORIES = {
+    factures: "Facture",
+    administratifs: "Document administratif",
+    notes: "Bulletin",
+    viescolaire: "Vie scolaire",
+    entreprises: "Document entreprise",
+};
+
+function documentEntries(documents) {
+    const entries = [];
+    Object.keys(DOCUMENT_CATEGORIES).forEach((category) => {
+        (Array.isArray(documents?.[category]) ? documents[category] : [])
+            .forEach((item) => entries.push({ key: `${category}-${item.id}`, category, item }));
+    });
+    return entries;
+}
+
+function documentEvent(category, item, at) {
+    const name = String(item.libelle ?? "").trim();
+    return {
+        id: `document-${category}-${item.id}`,
+        type: "document",
+        at,
+        title: name ? `Nouveau document : ${name}` : "Nouveau document",
+        body: [DOCUMENT_CATEGORIES[category], item.date ? capitalize(formatDay(item.date)) : ""].filter(Boolean).join(" · "),
+        path: "documents",
+    };
+}
+
 /* ---------- Instantane ---------- */
 
 /**
  * @param raw { grades: notes[], homeworks: { "AAAA-MM-JJ": devoir[] }, messages: message[], courses: cours[],
- *              schoolLife: { absencesRetards[], sanctionsEncouragements[] } }
+ *              schoolLife: { absencesRetards[], sanctionsEncouragements[] },
+ *              documents: { factures[], administratifs[], notes[], viescolaire[], entreprises[] } }
  *        Une cle absente (requete echouee) garde la valeur de l'instantane precedent.
  */
 export function buildSnapshot(raw, previous = null) {
@@ -115,6 +149,10 @@ export function buildSnapshot(raw, previous = null) {
     snapshot.messages = raw.messages
         ? raw.messages.map((message) => String(message.id))
         : previous?.messages ?? null;
+
+    snapshot.documents = raw.documents
+        ? documentEntries(raw.documents).map(({ key }) => key)
+        : previous?.documents ?? null;
 
     snapshot.schoolLife = raw.schoolLife
         ? schoolLifeEntries(raw.schoolLife).map(({ key }) => key)
@@ -204,6 +242,13 @@ export function diffSnapshots(previous, next, raw) {
             .forEach(({ item }) => events.push(schoolLifeEvent(item, at)));
     }
 
+    if (raw.documents && previous.documents) {
+        const known = new Set(previous.documents);
+        documentEntries(raw.documents)
+            .filter(({ key }) => !known.has(key))
+            .forEach(({ category, item }) => events.push(documentEvent(category, item, at)));
+    }
+
     if (raw.courses && previous.courses) {
         raw.courses.forEach((course) => {
             const id = String(course.id);
@@ -291,6 +336,7 @@ export async function notifyEvents(events, accountIndex) {
             counts.message && `${counts.message} message${counts.message > 1 ? "s" : ""}`,
             counts.course && `${counts.course} changement${counts.course > 1 ? "s" : ""} d'emploi du temps`,
             counts.schoollife && `${counts.schoollife} en vie scolaire`,
+            counts.document && `${counts.document} document${counts.document > 1 ? "s" : ""}`,
         ].filter(Boolean);
         await showSystemNotification({
             title: `${events.length} nouveautés sur EDP`,
@@ -306,7 +352,7 @@ export async function notifyEvents(events, accountIndex) {
 export async function sendTestNotification(accountIndex) {
     await showSystemNotification({
         title: "Notifications activées",
-        body: "Tu seras prévenu des nouvelles notes, devoirs, messages, changements d'emploi du temps et de la vie scolaire.",
+        body: "Tu seras prévenu des nouvelles notes, devoirs, messages, changements d'emploi du temps, de la vie scolaire et des nouveaux documents.",
         tag: "edp-test",
         url: `/app/${accountIndex}/dashboard`,
     });

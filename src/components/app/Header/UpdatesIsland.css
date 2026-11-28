@@ -46,6 +46,7 @@
 .updates-island.type-message { --island-accent: 181, 101, 217; }
 .updates-island.type-course { --island-accent: 247, 201, 72; }
 .updates-island.type-schoollife { --island-accent: 223, 98, 98; }
+.updates-island.type-document { --island-accent: 80, 190, 210; }
 
 /* Apparition du rond : petit rebond. */
 .updates-island.dot {

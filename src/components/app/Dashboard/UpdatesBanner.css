@@ -92,6 +92,7 @@
 .updates-banner-item.message .updates-banner-icon { background-color: rgba(181, 101, 217, .3); }
 .updates-banner-item.course .updates-banner-icon { background-color: rgba(247, 201, 72, .22); color: #f7c948; }
 .updates-banner-item.schoollife .updates-banner-icon { background-color: rgba(223, 98, 98, .22); color: rgb(223, 98, 98); }
+.updates-banner-item.document .updates-banner-icon { background-color: rgba(80, 190, 210, .22); color: rgb(80, 190, 210); }
 
 .updates-banner-text {
     display: flex;

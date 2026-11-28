@@ -92,6 +92,8 @@ const lsIdName = "encryptedUserIds"
  * reconnecter sans mot de passe ni double authentification.
  */
 const DEVICE_UUID_KEY = "edp-device-uuid";
+// Telechargements de fichiers en cours (voir la classe File dans App).
+const PENDING_FILE_FETCHES = new WeakMap();
 const RELOGIN_TOKEN_KEY = "edp-relogin-token";
 
 function getDeviceUuid() {
@@ -196,6 +198,7 @@ const defaultSettings = {
     notifyMessages: true,
     notifyHomeworks: true,
     notifySchoolLife: true,
+    notifyDocuments: true,
 }
 
 const browserExtensionDownloadLink = {
@@ -379,6 +382,9 @@ function initSettings(accountList) {
             notifySchoolLife: {
                 value: getSetting("notifySchoolLife", i),
             },
+            notifyDocuments: {
+                value: getSetting("notifyDocuments", i),
+            },
         })
     }
     return userSettings;
@@ -478,33 +484,42 @@ export default function App({ edpFetch }) {
             this.state = "inactive"
         }
 
+        // Telecharge le fichier une seule fois (promesse partagee, gardee hors
+        // de l'objet : ces fichiers passent parfois par structuredClone).
         fetch() {
-            if (!this.blob) {
-                if (this.state !== "requestForInstall") {
-                    this.state = "fetching"
-                }
-                fetchFile(this.id, this.type, this.specialParams)
-                    .then(blob => {
+            if (this.blob) return Promise.resolve(this.blob);
+            if (!PENDING_FILE_FETCHES.has(this)) {
+                this.state = "fetching";
+                PENDING_FILE_FETCHES.set(this, fetchFile(this.id, this.type, this.specialParams)
+                    .then((blob) => {
                         this.blob = blob;
-                        if (this.state === "requestForInstall") {
-                            this.install()
-                        }
+                        this.state = "ready";
+                        return blob;
                     })
+                    .finally(() => { PENDING_FILE_FETCHES.delete(this); }));
             }
+            return PENDING_FILE_FETCHES.get(this);
         }
 
-        download() {
-            if (this.blob) {
+        // Recupere puis enregistre le fichier. Renvoie false en cas d'echec
+        // (un message est alors affiche).
+        async download() {
+            try {
+                await this.fetch();
                 this.install();
-            } else if (this.state === "fetching") {
-                this.state = "requestForInstall"
-            } else {
-                this.state = "requestForInstall"
-                this.fetch()
+                return true;
+            } catch (error) {
+                this.state = "inactive";
+                createNotification(<>
+                    <h4>Téléchargement impossible</h4>
+                    <hr />
+                    <p>{error?.message || "Le fichier n'a pas pu être récupéré. Réessaie dans un instant."}</p>
+                </>, { customClass: "extension-warning", timer: 6000 });
+                return false;
             }
         }
 
-        async install() {
+        install() {
             const url = URL.createObjectURL(this.blob);
             const a = document.createElement('a');
 
@@ -515,7 +530,9 @@ export default function App({ edpFetch }) {
             a.click();
 
             document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            // Pas tout de suite : sur Android le telechargement demarre apres
+            // le clic, et une adresse deja revoquee donnait un fichier vide.
+            setTimeout(() => URL.revokeObjectURL(url), 60_000);
         }
     }
 
@@ -2773,20 +2790,42 @@ export default function App({ edpFetch }) {
 
     async function fetchFile(id, type, specialParams) {
         const { idDevoir } = specialParams
-        return await edpFetch(
+        const blob = await edpFetch(
             `${apiRoot()}/v3/telechargement.awp?verbe=get&fichierId=${id}&leTypeDeFichier=${type}${idDevoir ? `&idDevoir=${idDevoir}` : ""}`,
             {
                 method: "POST",
                 headers: {
-                    "x-token": tokenState
+                    "X-Token": tokenState,
+                    "2FA-Token": token2faState,
+                    "Content-Type": bodyContentType(),
                 },
-                cors: "no-cors",
                 body: `data=${JSON.stringify({ forceDownload: 0 })}`,
                 referrerPolicy: "no-referrer"
             },
             "blob"
-        )
-            .catch(error => console.error('Erreur lors du téléchargement du fichier:', error))
+        ).catch(() => {
+            throw new Error("Pas de réponse : vérifie ta connexion internet.");
+        });
+        if (!(blob instanceof Blob) || blob.size === 0) {
+            throw new Error("Le fichier reçu est vide.");
+        }
+        // EcoleDirecte repond en JSON quand il refuse (session expiree...) :
+        // on ne l'enregistre pas sous le nom du fichier.
+        if (/json|text\/html/i.test(blob.type) || blob.size < 600) {
+            const text = await blob.text().catch(() => "");
+            let error = null;
+            try { error = JSON.parse(text); } catch { /* vrai fichier texte */ }
+            if (error && typeof error === "object" && "code" in error) {
+                if (error.code === 520 || error.code === 525) {
+                    throw new Error("Ta session a expiré : rouvre l'appli puis réessaie.");
+                }
+                throw new Error(error.message || `EcoleDirecte a refusé le téléchargement (code ${error.code}).`);
+            }
+            if (/text\/html/i.test(blob.type)) {
+                throw new Error("EcoleDirecte n'a pas renvoyé le fichier. Réessaie dans un instant.");
+            }
+        }
+        return blob;
     }
 
     async function fetchAdministrativeDocuments(selectedYear, controller = (new AbortController())) {
@@ -3604,6 +3643,10 @@ export default function App({ edpFetch }) {
             `${apiRoot()}/v3/eleves/${account.id}/viescolaire.awp?verbe=get&v=${apiVersion}`,
             `data=${JSON.stringify({ anneeScolaire: "" })}`,
         );
+        const documents = await post(
+            `${apiRoot()}/v3/${account.accountType === "E" ? "eleves" : "famille"}Documents.awp?archive=&verbe=get&v=${apiVersion}`,
+            "data={}",
+        );
         setTokenState((old) => token || old);
 
         return {
@@ -3612,6 +3655,7 @@ export default function App({ edpFetch }) {
             messages: messages?.messages?.received,
             courses: Array.isArray(courses) ? courses : undefined,
             schoolLife: schoolLife && typeof schoolLife === "object" ? schoolLife : undefined,
+            documents: documents && typeof documents === "object" ? documents : undefined,
         };
     }
 

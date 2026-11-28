@@ -8,7 +8,7 @@ import "./UpdatesBanner.css";
 // Nouveautes detectees depuis la derniere visite (voir utils/notifications.js).
 // Restent affichees jusqu'a ce que l'eleve touche "Tout vu".
 
-const TYPE_ICONS = { grade: "★", homework: "✎", message: "✉", course: "⚠", schoollife: "!" };
+const TYPE_ICONS = { grade: "★", homework: "✎", message: "✉", course: "⚠", schoollife: "!", document: "▤" };
 const COLLAPSED_COUNT = 4;
 
 export default function UpdatesBanner() {

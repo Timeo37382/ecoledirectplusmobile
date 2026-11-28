@@ -50,7 +50,7 @@ const CHECK_LOCK_KEY = "edp:push:check-lock";
 // meme si quelqu'un appelle l'adresse en boucle.
 const CHECK_MIN_INTERVAL_S = 8 * 60;
 const MAX_SEPARATE_PUSHES = 3;
-const VALID_TYPES = ["grade", "course", "message", "homework", "schoollife"];
+const VALID_TYPES = ["grade", "course", "message", "homework", "schoollife", "document"];
 // Types qui existaient avant knownTypes : un abonne plus ancien les connait.
 const LEGACY_TYPES = ["grade", "course", "message", "homework"];
 
@@ -218,6 +218,7 @@ async function fetchRaw(session, record) {
         `data=${JSON.stringify({ dateDebut: isoDate(today), dateFin: isoDate(weekLater), avecTrous: false })}`,
     );
     const schoolLife = await post(`/v3/eleves/${id}/viescolaire.awp?verbe=get&v=${ED_API_VERSION}`, `data=${JSON.stringify({ anneeScolaire: "" })}`);
+    const documents = await post(`/v3/${record.familyId ? "famille" : "eleves"}Documents.awp?archive=&verbe=get&v=${ED_API_VERSION}`, "data={}");
 
     return {
         grades: grades?.notes,
@@ -225,6 +226,7 @@ async function fetchRaw(session, record) {
         messages: messages?.messages?.received,
         courses: Array.isArray(courses) ? courses : undefined,
         schoolLife: schoolLife && typeof schoolLife === "object" ? schoolLife : undefined,
+        documents: documents && typeof documents === "object" ? documents : undefined,
     };
 }
 
@@ -247,6 +249,7 @@ function summarize(events) {
         counts.message && `${counts.message} message${counts.message > 1 ? "s" : ""}`,
         counts.course && `${counts.course} changement${counts.course > 1 ? "s" : ""} d'emploi du temps`,
         counts.schoollife && `${counts.schoollife} en vie scolaire`,
+        counts.document && `${counts.document} document${counts.document > 1 ? "s" : ""}`,
     ].filter(Boolean).join(", ");
 }
 
