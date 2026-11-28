@@ -34,9 +34,9 @@ export default function WhatsNew({ onClose }) {
     return (
         <InfoPopUp
             type="info"
-            header="Nouveautés de l'app 🎉"
+            header="Nouveautés de l'app"
             subHeader="Ecole Directe Plus Mobile"
-            contentTitle="Ce qui a changé :"
+            contentTitle="Quoi de nouveau :"
             onClose={onClose}
         >
             <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "12px", marginTop: "8px" }}>
