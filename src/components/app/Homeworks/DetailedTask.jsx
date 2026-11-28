@@ -1,4 +1,4 @@
-import { useEffect, useRef, useContext, useMemo } from "react"
+import { useEffect, useRef, useContext, useMemo, useState } from "react"
 import ContentLoader from "react-content-loader"
 import EncodedHTMLDiv from "../../generic/CustomDivs/EncodedHTMLDiv"
 import DoneButton from "./DoneButton"
@@ -21,6 +21,7 @@ const supposedNoSessionContent = [
 
 export default function DetailedTask({ task, userHomeworks, day, ...props }) {
     const navigate = useNavigate()
+    const [interrogationPopupOpen, setInterrogationPopupOpen] = useState(false);
 
     const isMouseInCheckBoxRef = useRef(false);
     const detailedTaskRef = useRef(null);
@@ -115,14 +116,35 @@ export default function DetailedTask({ task, userHomeworks, day, ...props }) {
                 <DoneButton ref={taskCheckboxRef} label checked={task.isDone} onToggle={() => checkTask(day, task)} />
             </div>
             <div className="task-subtitle">
-                {task.isInterrogation && <span className="interrogation-alert">Contrôle</span>}
+                {task.isInterrogation && <span
+                    className="interrogation-alert interrogation-alert-clickable"
+                    onClick={(e) => { e.stopPropagation(); setInterrogationPopupOpen(true); }}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); setInterrogationPopupOpen(true); } }}
+                    title="Voir le détail du contrôle"
+                >Contrôle ↗</span>}
                 {task.addDate && <span className="add-date">Donné le {(new Date(task.addDate)).toLocaleDateString("fr-FR")} par {settings.get("isStreamerModeEnabled") ? task.teacher.split(" ")[0] + " " + "-".repeat(task.teacher.length) : task.teacher}</span>}
             </div>
-            <EncodedHTMLDiv className="task-content" nonEncodedChildren={<CopyButton content={clearHTML(task.content, undefined, false).innerText} />} backgroundColor={actualDisplayTheme === "dark" ? "#40405b" : "#e4e4ff"} >{task.content}</EncodedHTMLDiv>
-            <div className="task-footer">
-                <Link to={`#${day};${task.id};s`} onClick={(e) => e.stopPropagation()} replace={true} className={`task-footer-button ${supposedNoSessionContent.includes(task.sessionContent) ? "disabled" : ""}`}><PatchNotesIcon className="session-content-icon" />Contenu de séance</Link>
-                <Link to={`#${day};${task.id};f`} onClick={(e) => e.stopPropagation()} replace={true} className={`task-footer-button ${task.files.length === 0 ? "disabled" : ""}`}><DownloadIcon className="download-icon" />Fichiers</Link>
-            </div>
+
+            {/* Pop-up contrôle */}
+            {interrogationPopupOpen && (
+                <div className="interrogation-popup-overlay" onClick={(e) => { e.stopPropagation(); setInterrogationPopupOpen(false); }}>
+                    <div className="interrogation-popup" onClick={(e) => e.stopPropagation()}>
+                        <div className="interrogation-popup-header">
+                            <span className="interrogation-popup-subject">{task.subject.replace(". ", ".").replace(".", ". ")}</span>
+                            <span className="interrogation-alert">Contrôle</span>
+                            <button className="interrogation-popup-close" onClick={() => setInterrogationPopupOpen(false)} aria-label="Fermer">✕</button>
+                        </div>
+                        {task.addDate && <p className="interrogation-popup-date">Donné le {(new Date(task.addDate)).toLocaleDateString("fr-FR")} par {settings.get("isStreamerModeEnabled") ? task.teacher.split(" ")[0] + " " + "-".repeat(task.teacher.length) : task.teacher}</p>}
+                        <EncodedHTMLDiv className="interrogation-popup-content" backgroundColor={actualDisplayTheme === "dark" ? "#40405b" : "#e4e4ff"}>{task.content}</EncodedHTMLDiv>
+                        <div className="interrogation-popup-footer">
+                            <Link to={`#${day};${task.id};s`} onClick={(e) => { e.stopPropagation(); setInterrogationPopupOpen(false); }} replace={true} className={`task-footer-button ${supposedNoSessionContent.includes(task.sessionContent) ? "disabled" : ""}`}><PatchNotesIcon className="session-content-icon" />Contenu de séance</Link>
+                            <Link to={`#${day};${task.id};f`} onClick={(e) => { e.stopPropagation(); setInterrogationPopupOpen(false); }} replace={true} className={`task-footer-button ${task.files.length === 0 ? "disabled" : ""}`}><DownloadIcon className="download-icon" />Fichiers</Link>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
         : <div className={`detailed-task`} {...props} >
             <div className="task-header">
@@ -149,11 +171,6 @@ export default function DetailedTask({ task, userHomeworks, day, ...props }) {
                 >
                     <rect x="0" y="0" rx="5" ry="5" style={{ width: "100%", height: "100%" }} />
                 </ContentLoader>
-            </div>
-            <div style={{ width: "100%", height: contentLoadersRandomValues.current.contentHeight + "px", marginBlock: "5px", borderRadius: "10px", backgroundColor: actualDisplayTheme === "dark" ? "#40405b" : "#ffffff4d" }}></div>
-            <div className="task-footer">
-                <div className={`task-footer-button disabled`}><PatchNotesIcon className="session-content-icon" />Contenu de séance</div>
-                <div className={`task-footer-button disabled`}><DownloadIcon className="download-icon" />Fichiers</div>
             </div>
         </div>
     )}

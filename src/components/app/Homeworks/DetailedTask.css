@@ -168,3 +168,93 @@
     align-items: center;
     gap: 6px 10px;
 }
+
+/* --- Popup contrôle / interrogation --- */
+.interrogation-alert-clickable {
+    cursor: pointer;
+    transition: opacity 0.15s;
+}
+.interrogation-alert-clickable:is(:hover, :focus-visible) {
+    opacity: 0.75;
+}
+
+.interrogation-popup-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    animation: fadeInOverlay 0.15s ease;
+}
+
+@keyframes fadeInOverlay {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.interrogation-popup {
+    background: rgb(var(--background-color-1));
+    border-radius: 16px;
+    padding: 20px;
+    width: 100%;
+    max-width: 480px;
+    max-height: 80dvh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: var(--box-shadow-window);
+    animation: slideUpPopup 0.2s ease;
+}
+
+@keyframes slideUpPopup {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
+.interrogation-popup-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.interrogation-popup-subject {
+    font-weight: var(--font-weight-semi-bold);
+    font-size: var(--font-size-16);
+    flex: 1;
+}
+
+.interrogation-popup-close {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 1.1rem;
+    color: rgb(var(--text-color-alt));
+    padding: 4px 8px;
+    border-radius: 8px;
+    transition: 0.15s;
+}
+.interrogation-popup-close:hover {
+    background: rgba(var(--text-color-alt), 0.1);
+}
+
+.interrogation-popup-date {
+    font-size: var(--font-size-14);
+    color: rgb(var(--text-color-alt));
+    margin: 0;
+}
+
+.interrogation-popup-content {
+    border-radius: 10px;
+    padding: 12px;
+}
+
+.interrogation-popup-footer {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
