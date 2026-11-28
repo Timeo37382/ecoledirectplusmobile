@@ -374,3 +374,23 @@
         transition: none;
     }
 }
+
+/* - - - Style des fenetres d'EDP d'origine - - - */
+.canteen-badge,
+.canteen-meals {
+    border: none;
+    border-radius: 10px;
+    background-color: rgb(var(--background-color-0), .4);
+}
+
+.canteen-badge .canteen-title {
+    font-size: var(--font-size-15);
+    font-weight: var(--font-weight-extra-bold);
+    letter-spacing: 0;
+    text-transform: none;
+    color: rgb(var(--text-color-alt));
+}
+
+.canteen-badge .canteen-demo {
+    font-size: var(--font-size-13);
+}

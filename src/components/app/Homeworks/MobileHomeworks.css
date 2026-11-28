@@ -234,3 +234,59 @@
 .mhw-task-card .detailed-task.with-subject-color h4::before {
     display: none;
 }
+
+/* - - - Style des fenetres d'EDP d'origine - - - */
+.mhw-card {
+    border: none;
+    border-radius: 15px;
+    background: rgb(var(--background-color-2));
+    box-shadow: var(--box-shadow-window);
+}
+
+.mhw-card-title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 45px;
+    padding: 0 16px;
+    border-radius: 15px;
+    background-color: rgb(var(--background-color-1));
+    box-shadow: var(--box-shadow-window);
+    font-size: var(--font-size-20);
+    font-weight: var(--font-weight-extra-bold);
+    letter-spacing: 0;
+    text-transform: none;
+    text-align: center;
+    color: rgb(var(--text-color-main));
+    margin: -16px -16px 14px;
+}
+
+.mhw-section-title {
+    font-size: var(--font-size-15);
+    font-weight: var(--font-weight-extra-bold);
+    letter-spacing: 0;
+    text-transform: none;
+    color: rgb(var(--text-color-alt));
+}
+
+.mhw-task-card {
+    border: none;
+    border-radius: 10px;
+    background-color: rgb(var(--background-color-0), .4);
+}
+
+.mhw-day {
+    border: none;
+    background-color: rgb(var(--background-color-2));
+    box-shadow: var(--box-shadow-window);
+}
+
+.mhw-day.selected {
+    background-color: rgb(var(--border-color-0));
+}
+
+.mhw-day-relative {
+    letter-spacing: 0;
+    text-transform: none;
+    font-size: var(--font-size-13);
+}

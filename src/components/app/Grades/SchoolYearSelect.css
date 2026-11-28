@@ -44,3 +44,12 @@
 .school-year-select.results-school-year .school-year-select-label {
     font-size: var(--font-size-12);
 }
+
+/* - - - Style d'EDP d'origine - - - */
+.school-year-select-label {
+    font-size: var(--font-size-15);
+    font-weight: var(--font-weight-extra-bold);
+    letter-spacing: 0;
+    text-transform: none;
+    color: rgb(var(--text-color-alt));
+}

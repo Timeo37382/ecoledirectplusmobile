@@ -431,3 +431,21 @@ body:has(#account) {
         animation: none !important;
     }
 }
+
+/* - - - Style des fenetres d'EDP d'origine - - - */
+#account .frame {
+    border: none;
+    border-radius: 15px;
+    background: rgb(var(--background-color-2));
+    box-shadow: var(--box-shadow-window);
+}
+
+#profile .profile-details {
+    border: none;
+    border-radius: 10px;
+    background-color: rgb(var(--background-color-0), .4);
+}
+
+#profile .profile-badge {
+    background-color: rgb(var(--background-color-3));
+}

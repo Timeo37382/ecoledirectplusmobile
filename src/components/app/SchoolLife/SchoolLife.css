@@ -391,3 +391,74 @@ body:has(#school-life) {
         transition: none !important;
     }
 }
+
+/* - - - Style des fenetres d'EDP d'origine - - - */
+.sl-card {
+    border: none;
+    border-radius: 15px;
+    background: rgb(var(--background-color-2));
+    box-shadow: var(--box-shadow-window);
+}
+
+.sl-tile,
+.sl-event {
+    border: none;
+    border-radius: 10px;
+    background-color: rgb(var(--background-color-0), .4);
+}
+
+.sl-tile.active {
+    border: 2px solid rgb(var(--sl-color));
+}
+
+.sl-list {
+    padding-top: 0;
+}
+
+.sl-list-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 45px;
+    padding: 0 16px;
+    border-radius: 15px;
+    background-color: rgb(var(--background-color-1));
+    box-shadow: var(--box-shadow-window);
+    font-size: var(--font-size-20);
+    font-weight: var(--font-weight-extra-bold);
+    letter-spacing: 0;
+    text-transform: none;
+    text-align: center;
+    color: rgb(var(--text-color-main));
+    position: relative;
+    margin: 0 -16px 14px;
+}
+
+.sl-list-header .sl-list-title {
+    flex: 0 1 auto;
+    font-size: var(--font-size-20);
+}
+
+.sl-list-header .sl-kind-icon {
+    position: absolute;
+    left: 10px;
+}
+
+.sl-list-header .sl-list-close {
+    position: absolute;
+    right: 8px;
+}
+
+.sl-month-title {
+    font-size: var(--font-size-15);
+    font-weight: var(--font-weight-extra-bold);
+    letter-spacing: 0;
+    text-transform: none;
+    color: rgb(var(--text-color-alt));
+}
+
+@media only screen and (max-width: 450px) {
+    .sl-list-header {
+        margin-inline: -14px;
+    }
+}

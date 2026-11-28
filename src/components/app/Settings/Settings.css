@@ -566,3 +566,30 @@ body:has(#settings) {
         flex-basis: 100%;
     }
 }
+
+/* - - - Style des fenetres d'EDP d'origine - - - */
+#settings .settings-section {
+    border: none;
+    border-radius: 15px;
+    background: rgb(var(--background-color-2));
+    box-shadow: var(--box-shadow-window);
+    padding: 0 16px 6px;
+}
+
+#settings .settings-section > .heading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 45px;
+    padding: 0 16px;
+    border-radius: 15px;
+    background-color: rgb(var(--background-color-1));
+    box-shadow: var(--box-shadow-window);
+    font-size: var(--font-size-20);
+    font-weight: var(--font-weight-extra-bold);
+    letter-spacing: 0;
+    text-transform: none;
+    text-align: center;
+    color: rgb(var(--text-color-main));
+    margin: 0 -16px 6px;
+}
