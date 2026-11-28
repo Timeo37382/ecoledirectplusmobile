@@ -65,8 +65,27 @@ export default function Header({ currentEDPVersion, accountsList, setActiveAccou
     }, [userId]);
 
     // handle notifications
+    // Pastilles Notes / Messagerie : seulement les evenements du fil qui
+    // n'etaient pas la a la derniere ouverture de l'onglet (avant : toutes les
+    // notes des 3 derniers jours et tous les messages, la pastille ne bougeait
+    // pas). On compare les evenements eux-memes : le fil ne donne souvent que
+    // la date, sans l'heure.
+    const accountKey = accountsList?.[activeAccount]?.id ?? activeAccount;
+    const seenKey = (tab) => `edp-badge-seen-${tab}-${accountKey}`;
+    const badgeEventKey = (event) => [event.typeElement, event.idElement, event.date, event.titre, event.contenu].join("|");
+    const readSeen = (tab) => {
+        try {
+            return new Set(JSON.parse(localStorage.getItem(seenKey(tab)) ?? "[]"));
+        } catch {
+            return new Set();
+        }
+    };
+    const TAB_EVENT_TYPE = { grades: "Note", messaging: "Messagerie" };
+
     function calculateNotificationsNumber(timeline) {
         const notifications = useUserData().get("notifications") ?? {};
+        const gradesSeen = readSeen("grades");
+        const messagingSeen = readSeen("messaging");
         // reset notifications
         notifications.grades = 0;
         notifications.messaging = 0;
@@ -80,7 +99,7 @@ export default function Header({ currentEDPVersion, accountsList, setActiveAccou
             switch (event.typeElement) {
                 case "Note":
                     // if ((new Date(accountsList[activeAccount].lastConnection)).getTime() < (new Date(event.date)).getTime()) {
-                    if ((Date.now() - (new Date(event.date)).getTime()) < (3 * 1000 * 60 * 60 * 24)) {
+                    if ((Date.now() - (new Date(event.date)).getTime()) < (3 * 1000 * 60 * 60 * 24) && !gradesSeen.has(badgeEventKey(event))) {
                         let newGradesNb = 1;
                         if (event.titre === "Nouvelles évaluations") {
                             newGradesNb = event.contenu.split("/").length;
@@ -90,7 +109,9 @@ export default function Header({ currentEDPVersion, accountsList, setActiveAccou
                     break;
 
                 case "Messagerie":
-                    notifications.messaging = (notifications.messaging ?? 0) + 1;
+                    if (!messagingSeen.has(badgeEventKey(event))) {
+                        notifications.messaging = (notifications.messaging ?? 0) + 1;
+                    }
                     break;
 
                 case "VieScolaire":
@@ -117,6 +138,16 @@ export default function Header({ currentEDPVersion, accountsList, setActiveAccou
             controller.abort();
         }
     }, [timeline, isLoggedIn, activeAccount]);
+
+    // Ouvrir Notes / Messagerie remet sa pastille a zero.
+    useEffect(() => {
+        const tab = location.pathname.endsWith("/grades") ? "grades" : location.pathname.endsWith("/messaging") ? "messaging" : null;
+        if (!tab) return;
+        const events = Object.values(timeline?.[activeAccount] ?? {}).filter((event) => event.typeElement === TAB_EVENT_TYPE[tab]);
+        if (timeline?.[activeAccount] === undefined) return;
+        localStorage.setItem(seenKey(tab), JSON.stringify(events.map(badgeEventKey).slice(-200)));
+        calculateNotificationsNumber(timeline);
+    }, [location.pathname, activeAccount, timeline]);
 
 
     // if (isFirstFrame.current) {
