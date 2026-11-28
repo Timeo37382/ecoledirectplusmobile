@@ -1,4 +1,5 @@
 import { useEffect, useRef, useContext, useMemo, useState } from "react"
+import { createPortal } from "react-dom"
 import ContentLoader from "react-content-loader"
 import EncodedHTMLDiv from "../../generic/CustomDivs/EncodedHTMLDiv"
 import DoneButton from "./DoneButton"
@@ -120,8 +121,8 @@ export default function DetailedTask({ task, userHomeworks, day, ...props }) {
                 {task.addDate && <span className="add-date">Donné le {(new Date(task.addDate)).toLocaleDateString("fr-FR")} par {settings.get("isStreamerModeEnabled") ? task.teacher.split(" ")[0] + " " + "-".repeat(task.teacher.length) : task.teacher}</span>}
             </div>
 
-            {/* Pop-up devoir / contrôle */}
-            {interrogationPopupOpen && (
+            {/* Pop-up devoir / contrôle — rendu via portal pour être au-dessus de tout */}
+            {interrogationPopupOpen && createPortal(
                 <div className="interrogation-popup-overlay" onClick={(e) => { e.stopPropagation(); setInterrogationPopupOpen(false); }}>
                     <div className="interrogation-popup" onClick={(e) => e.stopPropagation()}>
                         <div className="interrogation-popup-header">
@@ -136,7 +137,8 @@ export default function DetailedTask({ task, userHomeworks, day, ...props }) {
                             <Link to={`#${day};${task.id};f`} onClick={(e) => { e.stopPropagation(); setInterrogationPopupOpen(false); }} replace={true} className={`task-footer-button ${task.files.length === 0 ? "disabled" : ""}`}><DownloadIcon className="download-icon" />Fichiers</Link>
                         </div>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
         </div>
         : <div className={`detailed-task`} {...props} >
