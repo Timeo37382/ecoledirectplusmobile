@@ -18,7 +18,7 @@ import "./MobileGrades.css";
  *   - carte "Moyenne generale" : moyenne, moyenne de classe, ecart avec la
  *     periode precedente ;
  *   - evolution de la moyenne generale (courbe) ;
- *   - une carte par matiere : couleur, moyenne vs classe (barre), notes
+ *   - une carte par matiere : couleur, moyenne et moyenne de classe, notes
  *     (pastilles colorees selon leur effet sur la moyenne) et simulateur "+".
  * Toucher une note ou une matiere ouvre ses details (ancre #id, panneau du bas).
  */
@@ -165,21 +165,14 @@ export default function MobileGrades({ sortedGrades, selectedPeriod, setSelected
                         style={{ "--subject-color": subjectAccent({ subjectCode: String(subject.code ?? "").replace(/^category\d+$/, ""), subject: subject.name }, subjectColors), "--order": Math.min(index, 10) }}
                     >
                         <div className="mgr-subject-header">
-                            <Link to={`#${subject.id ?? ""}`} replace={true} className={`mgr-subject-name${isSelected ? " selected" : ""}`}>{subject.name}</Link>
+                            <div className="mgr-subject-title">
+                                <Link to={`#${subject.id ?? ""}`} replace={true} className={`mgr-subject-name${isSelected ? " selected" : ""}`}>{subject.name}</Link>
+                                {classAverage !== null && <span className="mgr-subject-class">Classe : {formatAverage(classAverage, scale)}</span>}
+                            </div>
                             <span className="mgr-subject-average">
                                 {average !== null ? <Grade grade={{ value: subject.average, subject }} /> : "–"}
                             </span>
                         </div>
-
-                        {(average !== null || classAverage !== null) && (
-                            <div className="mgr-compare" aria-label={`Ta moyenne ${formatAverage(average, scale)}, classe ${formatAverage(classAverage, scale)}`}>
-                                <div className="mgr-compare-track">
-                                    {average !== null && <span className="mgr-compare-fill" style={{ width: `${Math.min(100, (average / 20) * 100)}%` }} />}
-                                    {classAverage !== null && <span className="mgr-compare-class" style={{ left: `${Math.min(100, (classAverage / 20) * 100)}%` }} />}
-                                </div>
-                                {classAverage !== null && <span className="mgr-compare-label">Classe {formatAverage(classAverage, scale)}</span>}
-                            </div>
-                        )}
 
                         <div className="mgr-grades">
                             {realGrades.map((grade) => (

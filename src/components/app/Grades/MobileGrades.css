@@ -275,50 +275,20 @@
     font-weight: var(--font-weight-extra-bold);
 }
 
-/* Barre : ta moyenne (rempli) et la classe (trait) */
-.mgr-compare {
+.mgr-subject-title {
+    min-width: 0;
     display: flex;
-    flex-flow: row nowrap;
-    align-items: center;
-    gap: 10px;
-    margin: 10px 0 12px;
+    flex-flow: column nowrap;
+    gap: 2px;
 }
 
-.mgr-compare-track {
-    flex: 1;
-    position: relative;
-    height: 8px;
-    border-radius: 999px;
-    background-color: rgba(var(--text-color-alt), 0.18);
-}
-
-.mgr-compare-fill {
-    position: absolute;
-    inset: 0 auto 0 0;
-    border-radius: 999px;
-    background-color: var(--subject-color);
-    transform-origin: left;
-    animation: mgr-grow .8s var(--timing-function-spring-effect) .2s both;
-}
-
-.mgr-compare-class {
-    position: absolute;
-    top: -4px;
-    bottom: -4px;
-    width: 3px;
-    margin-left: -1.5px;
-    border-radius: 2px;
-    background-color: rgb(var(--text-color-main));
-    box-shadow: 0 0 0 2px rgba(var(--background-color-0), 0.6);
-}
-
-.mgr-compare-label {
-    flex: 0 0 auto;
+.mgr-subject-class {
     font-size: var(--font-size-12);
     color: rgb(var(--text-color-alt));
 }
 
 .mgr-grades {
+    margin-top: 10px;
     display: flex;
     flex-flow: row wrap;
     align-items: center;
@@ -356,11 +326,6 @@
 @keyframes mgr-fade-in {
     from { opacity: 0; }
     to { opacity: 1; }
-}
-
-@keyframes mgr-grow {
-    from { transform: scaleX(0); }
-    to { transform: scaleX(1); }
 }
 
 @keyframes mgr-pulse {
