@@ -267,3 +267,44 @@
     gap: 10px;
     flex-wrap: wrap;
 }
+
+/* Boutons dans le popup : réutilise le style task-footer-button */
+.interrogation-popup-footer .task-footer-button {
+    padding: 8px;
+    border-radius: 10px;
+    flex: 1;
+    background-color: rgba(var(--background-color-3), .5);
+    color: rgb(var(--text-color-alt));
+    display: flex;
+    align-items: center;
+    transition: .1s;
+    cursor: pointer;
+    text-decoration: none;
+    font-size: var(--font-size-14);
+}
+.interrogation-popup-footer .task-footer-button.disabled {
+    pointer-events: none;
+    filter: brightness(0.6);
+}
+.interrogation-popup-footer .task-footer-button:is(:hover, :focus-visible) {
+    background-color: rgb(var(--background-color-3));
+}
+.interrogation-popup-footer .task-footer-button .download-icon {
+    height: 18px;
+    margin-right: 8px;
+}
+.interrogation-popup-footer .task-footer-button .session-content-icon {
+    height: 18px;
+    scale: 1.3;
+    margin-right: 8px;
+}
+.interrogation-popup-footer .task-footer-button svg * {
+    stroke: rgb(var(--text-color-alt));
+}
+
+/* Bouton "Fait" dans le popup */
+.interrogation-popup-done {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}

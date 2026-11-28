@@ -128,6 +128,9 @@ export default function DetailedTask({ task, userHomeworks, day, ...props }) {
                         <div className="interrogation-popup-header">
                             <span className="interrogation-popup-subject">{task.subject.replace(". ", ".").replace(".", ". ")}</span>
                             {task.isInterrogation && <span className="interrogation-alert">Contrôle</span>}
+                            <div className="interrogation-popup-done">
+                                <DoneButton ref={null} label checked={task.isDone} onToggle={(e) => { e && e.stopPropagation && e.stopPropagation(); checkTask(day, task); }} />
+                            </div>
                             <button className="interrogation-popup-close" onClick={() => setInterrogationPopupOpen(false)} aria-label="Fermer">✕</button>
                         </div>
                         {task.addDate && <p className="interrogation-popup-date">Donné le {(new Date(task.addDate)).toLocaleDateString("fr-FR")} par {settings.get("isStreamerModeEnabled") ? task.teacher.split(" ")[0] + " " + "-".repeat(task.teacher.length) : task.teacher}</p>}
