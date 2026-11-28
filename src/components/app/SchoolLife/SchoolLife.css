@@ -329,7 +329,7 @@ body:has(#school-life) {
 
 @media only screen and (max-width: 869px) {
     #school-life-box {
-        padding-top: 24px;
+        padding-top: 50px; /* meme espace sous l'en-tete que les Parametres */
     }
 
     .sl-summary {
