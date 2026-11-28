@@ -7,8 +7,7 @@ import DetailedTask from "./DetailedTask";
 import DetailedSessionContent from "./DetailedSessionContent";
 import UpcomingAssignments from "./UpcomingAssignments";
 import DateSelector from "./Calendar";
-import Switch from "../../generic/UserInputs/Switch";
-import { dayProgress, useOnlyTodo } from "./homeworkUi";
+import { dayProgress } from "./homeworkUi";
 
 import "./MobileHomeworks.css";
 
@@ -19,7 +18,7 @@ import "./MobileHomeworks.css";
  * calendrier, puis le cahier tout en bas). Desormais les devoirs d'abord :
  *   - bande des 14 prochains jours (point : devoirs, rouge : controle,
  *     vert : tout est fait) ;
- *   - jour choisi : date, compteur "2 / 3 faits", filtre "A faire seulement" ;
+ *   - jour choisi : date et compteur "2 / 3 faits" ;
  *   - devoirs detailles du jour, puis contenus de seance ;
  *   - controles a venir et calendrier, en compact, en dessous.
  * Meme adresse (#AAAA-MM-JJ;id) que la vue ordinateur.
@@ -42,7 +41,6 @@ export default function MobileHomeworks() {
     const homeworks = userHomeworks.get();
     const location = useLocation();
     const navigate = useNavigate();
-    const [onlyTodo, setOnlyTodo] = useOnlyTodo();
     const stripRef = useRef(null);
 
     const hashParameters = location.hash.split(";");
@@ -96,7 +94,7 @@ export default function MobileHomeworks() {
 
     const dayItems = isValidDate ? homeworks?.[selectedDate] : undefined;
     const tasks = (dayItems ?? []).filter((item) => item.type === "task");
-    const visibleTasks = onlyTodo ? tasks.filter((task) => !task.isDone) : tasks;
+    const visibleTasks = tasks;
     const sessionContents = (dayItems ?? []).filter((item) => item.type === "sessionContent");
     const progress = dayProgress(dayItems ?? []);
     const isLoadingDay = !homeworks || (isValidDate && dayItems === undefined);
@@ -146,10 +144,6 @@ export default function MobileHomeworks() {
                             {progress.done} / {progress.total} fait{progress.total > 1 ? "s" : ""}
                         </span>
                     )}
-                </div>
-
-                <div className="mhw-filter">
-                    <Switch id="homeworks-only-todo" label={<span>À faire seulement</span>} checked={onlyTodo} onChange={(event) => setOnlyTodo(event.target.checked)} />
                 </div>
 
                 {isLoadingDay ? (

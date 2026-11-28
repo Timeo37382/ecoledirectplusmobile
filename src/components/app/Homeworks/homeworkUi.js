@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-
 import { subjectKey } from "../../../utils/subjectColors";
 
 /* Outils d'affichage communs au cahier de texte (telephone et ordinateur). */
@@ -33,23 +31,3 @@ export function dayProgress(items = []) {
     return { done: tasks.filter((task) => task.isDone).length, total: tasks.length };
 }
 
-/* Filtre "A faire seulement" : memorise et partage entre les vues. */
-const ONLY_TODO_KEY = "edp-homeworks-only-todo";
-const ONLY_TODO_EVENT = "edp-homeworks-only-todo-change";
-
-export function useOnlyTodo() {
-    const [onlyTodo, setOnlyTodoState] = useState(() => localStorage.getItem(ONLY_TODO_KEY) === "1");
-
-    useEffect(() => {
-        const sync = () => setOnlyTodoState(localStorage.getItem(ONLY_TODO_KEY) === "1");
-        window.addEventListener(ONLY_TODO_EVENT, sync);
-        return () => window.removeEventListener(ONLY_TODO_EVENT, sync);
-    }, []);
-
-    const setOnlyTodo = (value) => {
-        localStorage.setItem(ONLY_TODO_KEY, value ? "1" : "0");
-        window.dispatchEvent(new Event(ONLY_TODO_EVENT));
-    };
-
-    return [onlyTodo, setOnlyTodo];
-}

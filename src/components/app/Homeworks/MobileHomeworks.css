@@ -162,17 +162,6 @@
     color: rgb(var(--border-color-success));
 }
 
-.mhw-filter {
-    margin: 12px 0 14px;
-    padding: 10px 0;
-    border-block: 1px solid rgba(var(--text-color-alt), 0.14);
-}
-
-.mhw-filter .switch .text-label {
-    font-size: var(--font-size-14);
-    color: rgb(var(--text-color-alt));
-}
-
 .mhw-tasks {
     display: flex;
     flex-flow: column nowrap;

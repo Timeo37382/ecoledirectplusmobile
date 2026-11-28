@@ -328,19 +328,3 @@
     color: rgb(var(--border-color-success));
 }
 
-/* Interrupteur "A faire seulement" dans l'en-tete de la fenetre */
-.notebook-window-header {
-    gap: 14px;
-}
-
-.notebook-window-header .notebook-only-todo {
-    flex: 0 0 auto;
-    position: absolute;
-    right: 14px;
-    gap: 10px;
-}
-
-.notebook-window-header .notebook-only-todo .text-label {
-    font-size: var(--font-size-13);
-    color: rgb(var(--text-color-alt));
-}

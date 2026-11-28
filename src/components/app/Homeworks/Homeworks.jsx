@@ -13,8 +13,6 @@ import {
 import { AppContext } from "../../../App";
 import Notebook from "./Notebook";
 import MobileHomeworks from "./MobileHomeworks";
-import Switch from "../../generic/UserInputs/Switch";
-import { useOnlyTodo } from "./homeworkUi";
 import BottomSheet from "../../generic/PopUps/BottomSheet";
 import EncodedHTMLDiv from "../../generic/CustomDivs/EncodedHTMLDiv";
 import UpcomingAssignments from "./UpcomingAssignments";
@@ -38,7 +36,6 @@ export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks })
     // States
 
     const { useUserData, isTabletLayout } = useContext(AppContext);
-    const [onlyTodo, setOnlyTodo] = useOnlyTodo();
     const homeworks = useUserData("sortedHomeworks").get();
     const navigate = useNavigate();
     const location = useLocation();
@@ -112,7 +109,6 @@ export default function Homeworks({ isLoggedIn, activeAccount, fetchHomeworks })
                     <Window growthFactor={2.2} allowFullscreen={true} className="notebook-window">
                         <WindowHeader className="notebook-window-header">
                             <h2>Cahier de texte</h2>
-                            <Switch id="homeworks-only-todo-desktop" className="notebook-only-todo" label={<span>À faire seulement</span>} checked={onlyTodo} onChange={(event) => setOnlyTodo(event.target.checked)} />
                         </WindowHeader>
                         <WindowContent id="notebook">
                             <Notebook />

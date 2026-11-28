@@ -11,7 +11,7 @@ import { applyZoom, getZoomedBoudingClientRect } from "../../../utils/zoom";
 import DetailedTask from "./DetailedTask";
 import DetailedSessionContent from "./DetailedSessionContent";
 import { canScroll } from "../../../utils/DOM";
-import { dayProgress, useOnlyTodo } from "./homeworkUi";
+import { dayProgress } from "./homeworkUi";
 
 import "./Notebook.css";
 export default function Notebook({ hideDateController = false }) {
@@ -32,7 +32,6 @@ export default function Notebook({ hideDateController = false }) {
     const [hasMouseMoved, setHasMouseMoved] = useState(false);
 
     const homeworks = userHomeworks.get();
-    const [onlyTodo] = useOnlyTodo();
     const hashParameters = location.hash.split(";")
     const selectedDate = hashParameters[0].slice(1)
 
@@ -325,8 +324,7 @@ export default function Notebook({ hideDateController = false }) {
                 ? Object.keys(homeworks).length > 0/* && Object.values(homeworks).some(arr => arr.some(task => task.content))*/
                     ? Object.keys(homeworks).sort().map((el, index) => {
                         const allTasks = homeworks[el].filter(element => element.type === "task");
-                        // "A faire seulement" : les devoirs faits sont masques (le compteur les compte toujours).
-                        const tasks = onlyTodo ? allTasks.filter((task) => !task.isDone) : allTasks;
+                        const tasks = allTasks;
                         const sessionContents = homeworks[el].filter(element => element.type === "sessionContent");
                         const progress = dayProgress(homeworks[el]);
 
