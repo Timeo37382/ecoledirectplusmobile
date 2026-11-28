@@ -17,6 +17,7 @@ export const NOTIFICATION_TYPES = [
     { setting: "notifyTimetable", type: "course", label: "Cours annulé ou modifié" },
     { setting: "notifyMessages", type: "message", label: "Nouveau message" },
     { setting: "notifyHomeworks", type: "homework", label: "Nouveau devoir" },
+    { setting: "notifySchoolLife", type: "schoollife", label: "Absence, retard ou punition" },
 ];
 
 const SNAPSHOT_PREFIX = "edp-updates-snapshot-";
@@ -53,10 +54,50 @@ function subjectName(value) {
     return text === text.toUpperCase() ? capitalize(text.toLowerCase()) : text;
 }
 
+/* ---------- Vie scolaire ---------- */
+
+/**
+ * Absences, retards et punitions/sanctions d'une reponse viescolaire.awp
+ * ({ absencesRetards, sanctionsEncouragements }). Les encouragements ne sont
+ * pas notifies.
+ */
+function schoolLifeEntries(schoolLife) {
+    return [
+        ...(Array.isArray(schoolLife?.absencesRetards) ? schoolLife.absencesRetards : []),
+        ...(Array.isArray(schoolLife?.sanctionsEncouragements) ? schoolLife.sanctionsEncouragements : []),
+    ]
+        .filter((item) => !/^encourag/i.test(String(item.typeElement ?? "")))
+        .map((item) => ({ key: `${String(item.typeElement ?? "").toLowerCase()}-${item.id}`, item }));
+}
+
+function schoolLifeEvent(item, at) {
+    const type = String(item.typeElement ?? "").toLowerCase();
+    const clean = (value) => String(value ?? "").replace(/<br\s*\/?>/gi, " ").replace(/\s+/g, " ").trim();
+    const when = clean(item.displayDate).replace(/^le\s+/i, "") || formatDay(item.date);
+    const libelle = clean(item.libelle);
+    let title;
+    if (type.startsWith("absence")) title = "Nouvelle absence";
+    else if (type.startsWith("retard")) title = "Nouveau retard";
+    else title = `Nouvelle punition${libelle ? ` : ${capitalize(libelle.toLowerCase())}` : ""}`;
+    const isAbsenceOrDelay = type.startsWith("absence") || type.startsWith("retard");
+    const details = isAbsenceOrDelay
+        ? [libelle, item.justifie ? "" : "non justifié" + (type.startsWith("absence") ? "e" : "")]
+        : [clean(item.motif)];
+    return {
+        id: `schoollife-${type}-${item.id}`,
+        type: "schoollife",
+        at,
+        title,
+        body: [capitalize(when), ...details].filter(Boolean).join(" · "),
+        path: "school-life",
+    };
+}
+
 /* ---------- Instantane ---------- */
 
 /**
- * @param raw { grades: notes[], homeworks: { "AAAA-MM-JJ": devoir[] }, messages: message[], courses: cours[] }
+ * @param raw { grades: notes[], homeworks: { "AAAA-MM-JJ": devoir[] }, messages: message[], courses: cours[],
+ *              schoolLife: { absencesRetards[], sanctionsEncouragements[] } }
  *        Une cle absente (requete echouee) garde la valeur de l'instantane precedent.
  */
 export function buildSnapshot(raw, previous = null) {
@@ -74,6 +115,10 @@ export function buildSnapshot(raw, previous = null) {
     snapshot.messages = raw.messages
         ? raw.messages.map((message) => String(message.id))
         : previous?.messages ?? null;
+
+    snapshot.schoolLife = raw.schoolLife
+        ? schoolLifeEntries(raw.schoolLife).map(({ key }) => key)
+        : previous?.schoolLife ?? null;
 
     if (raw.courses) {
         snapshot.courses = {};
@@ -148,6 +193,15 @@ export function diffSnapshots(previous, next, raw) {
                     path: "messaging",
                 });
             });
+    }
+
+    // previous.schoolLife absent (premiere verification depuis l'ajout) :
+    // simple point de depart, pas de rafale de notifications.
+    if (raw.schoolLife && previous.schoolLife) {
+        const known = new Set(previous.schoolLife);
+        schoolLifeEntries(raw.schoolLife)
+            .filter(({ key }) => !known.has(key))
+            .forEach(({ item }) => events.push(schoolLifeEvent(item, at)));
     }
 
     if (raw.courses && previous.courses) {
@@ -236,6 +290,7 @@ export async function notifyEvents(events, accountIndex) {
             counts.homework && `${counts.homework} devoir${counts.homework > 1 ? "s" : ""}`,
             counts.message && `${counts.message} message${counts.message > 1 ? "s" : ""}`,
             counts.course && `${counts.course} changement${counts.course > 1 ? "s" : ""} d'emploi du temps`,
+            counts.schoollife && `${counts.schoollife} en vie scolaire`,
         ].filter(Boolean);
         await showSystemNotification({
             title: `${events.length} nouveautés sur EDP`,
@@ -251,7 +306,7 @@ export async function notifyEvents(events, accountIndex) {
 export async function sendTestNotification(accountIndex) {
     await showSystemNotification({
         title: "Notifications activées",
-        body: "Tu seras prévenu des nouvelles notes, devoirs, messages et changements d'emploi du temps.",
+        body: "Tu seras prévenu des nouvelles notes, devoirs, messages, changements d'emploi du temps et de la vie scolaire.",
         tag: "edp-test",
         url: `/app/${accountIndex}/dashboard`,
     });

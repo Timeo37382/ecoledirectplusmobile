@@ -194,6 +194,7 @@ const defaultSettings = {
     notifyTimetable: true,
     notifyMessages: true,
     notifyHomeworks: true,
+    notifySchoolLife: true,
 }
 
 const browserExtensionDownloadLink = {
@@ -373,6 +374,9 @@ function initSettings(accountList) {
             },
             notifyHomeworks: {
                 value: getSetting("notifyHomeworks", i),
+            },
+            notifySchoolLife: {
+                value: getSetting("notifySchoolLife", i),
             },
         })
     }
@@ -3568,6 +3572,7 @@ export default function App({ edpFetch }) {
                     referrerPolicy: "no-referrer",
                 }, "json");
                 if (response?.token) token = response.token;
+                if (response?.code === 210) return response.data ?? {};
                 return response?.code === 200 ? response.data : undefined;
             } catch (error) {
                 if (error?.name === "AbortError") throw error;
@@ -3586,6 +3591,10 @@ export default function App({ edpFetch }) {
             `${apiRoot()}/v3/E/${account.id}/emploidutemps.awp?verbe=get&v=${apiVersion}`,
             `data=${JSON.stringify({ dateDebut: getLocalISODate(today), dateFin: getLocalISODate(weekLater), avecTrous: false })}`,
         );
+        const schoolLife = await post(
+            `${apiRoot()}/v3/eleves/${account.id}/viescolaire.awp?verbe=get&v=${apiVersion}`,
+            `data=${JSON.stringify({ anneeScolaire: "" })}`,
+        );
         setTokenState((old) => token || old);
 
         return {
@@ -3593,6 +3602,7 @@ export default function App({ edpFetch }) {
             homeworks: homeworks && typeof homeworks === "object" ? homeworks : undefined,
             messages: messages?.messages?.received,
             courses: Array.isArray(courses) ? courses : undefined,
+            schoolLife: schoolLife && typeof schoolLife === "object" ? schoolLife : undefined,
         };
     }
 

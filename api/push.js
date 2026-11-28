@@ -50,7 +50,22 @@ const CHECK_LOCK_KEY = "edp:push:check-lock";
 // meme si quelqu'un appelle l'adresse en boucle.
 const CHECK_MIN_INTERVAL_S = 8 * 60;
 const MAX_SEPARATE_PUSHES = 3;
-const VALID_TYPES = ["grade", "course", "message", "homework"];
+const VALID_TYPES = ["grade", "course", "message", "homework", "schoollife"];
+// Types qui existaient avant knownTypes : un abonne plus ancien les connait.
+const LEGACY_TYPES = ["grade", "course", "message", "homework"];
+
+/**
+ * Un type ajoute apres l'abonnement (ex. vie scolaire) est active par
+ * defaut, comme dans l'appli. Les types que l'eleve a decoches restent
+ * decoches : on ne touche qu'aux types qu'il n'a jamais connus.
+ */
+function upgradeTypes(record) {
+    const known = record.knownTypes ?? LEGACY_TYPES;
+    const types = record.types ?? [...VALID_TYPES];
+    const added = VALID_TYPES.filter((type) => !known.includes(type) && !types.includes(type));
+    record.types = [...types, ...added];
+    record.knownTypes = [...VALID_TYPES];
+}
 
 /* ---------- Redis (Upstash REST) ---------- */
 
@@ -182,6 +197,8 @@ async function fetchRaw(session, record) {
         const data = await response.json().catch(() => null);
         if (data?.token) session.token = data.token;
         if (data?.code === 520 || data?.code === 525) throw new Error("TOKEN_EXPIRED");
+        // 210 : vie scolaire vide ("rien a signaler"), pas une erreur.
+        if (data?.code === 210) return data.data ?? {};
         return data?.code === 200 ? data.data : undefined;
     };
 
@@ -200,12 +217,14 @@ async function fetchRaw(session, record) {
         `/v3/E/${id}/emploidutemps.awp?verbe=get&v=${ED_API_VERSION}`,
         `data=${JSON.stringify({ dateDebut: isoDate(today), dateFin: isoDate(weekLater), avecTrous: false })}`,
     );
+    const schoolLife = await post(`/v3/eleves/${id}/viescolaire.awp?verbe=get&v=${ED_API_VERSION}`, `data=${JSON.stringify({ anneeScolaire: "" })}`);
 
     return {
         grades: grades?.notes,
         homeworks: homeworks && typeof homeworks === "object" ? homeworks : undefined,
         messages: messages?.messages?.received,
         courses: Array.isArray(courses) ? courses : undefined,
+        schoolLife: schoolLife && typeof schoolLife === "object" ? schoolLife : undefined,
     };
 }
 
@@ -227,6 +246,7 @@ function summarize(events) {
         counts.homework && `${counts.homework} devoir${counts.homework > 1 ? "s" : ""}`,
         counts.message && `${counts.message} message${counts.message > 1 ? "s" : ""}`,
         counts.course && `${counts.course} changement${counts.course > 1 ? "s" : ""} d'emploi du temps`,
+        counts.schoollife && `${counts.schoollife} en vie scolaire`,
     ].filter(Boolean).join(", ");
 }
 
@@ -294,6 +314,7 @@ async function checkSubscriber(config, key, redisKey) {
         raw = await fetchRaw(session, record);
     }
 
+    upgradeTypes(record);
     const next = buildSnapshot(raw, record.snapshot ?? null);
     const events = diffSnapshots(record.snapshot ?? null, next, raw)
         .filter((event) => (record.types ?? VALID_TYPES).includes(event.type));
@@ -482,6 +503,7 @@ export default async function handler(req, res) {
                 familyId: familyIdFor(result.accounts, accountId),
                 accountIndex: Number.isInteger(body.accountIndex) ? body.accountIndex : 0,
                 types: sanitizeTypes(body.types),
+                knownTypes: [...VALID_TYPES],
                 token: result.token,
                 token2fa: result.token2fa,
                 status: "active",
@@ -547,6 +569,7 @@ export default async function handler(req, res) {
             const record = await readRecord(config, key, redisKey);
             if (!record) return res.status(404).json({ code: 404, message: "Abonnement introuvable." });
             record.types = sanitizeTypes(body.types);
+            record.knownTypes = [...VALID_TYPES];
             await writeRecord(config, key, redisKey, record);
             return res.status(200).json({ code: 200 });
         }
