@@ -14,11 +14,11 @@ const features = [
     },
     {
         title: "Vie scolaire",
-        description: "Un nouvel onglet \"Vie scolaire\" est disponible dans la navigation.",
+        description: "Retrouvez votre vie scolaire détaillée dans le menu de votre profil (touchez votre photo en haut).",
     },
     {
         title: "Documents",
-        description: "Accédez à vos documents directement depuis le nouvel onglet dédié.",
+        description: "Vos documents ont leur propre page, dans le menu de votre profil (touchez votre photo en haut).",
     },
     {
         title: "Cahier de texte repensé",
