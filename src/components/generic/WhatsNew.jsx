@@ -10,7 +10,7 @@ const features = [
     },
     {
         title: "Badge scannable",
-        description: "Un badge QR code scannable a été ajouté à votre profil.",
+        description: "Un badge scannable a été ajouté à votre profil.",
     },
     {
         title: "Vie scolaire",
