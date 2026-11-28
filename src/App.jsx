@@ -1095,19 +1095,56 @@ export default function App({ edpFetch }) {
 
             const lastGrades = [...gradesFromJson].sort((elA, elB) => (new Date(elA.dateSaisie)).getTime() - (new Date(elB.dateSaisie)).getTime()).slice(-3);
 
-            for (let grade of gradesFromJson) {
-                // handle mock exam periods
-                let tempPeriodCode = grade.codePeriode;
-                let newPeriodCode = tempPeriodCode;
-                if (periods[tempPeriodCode].isMockExam) {
-                    newPeriodCode = tempPeriodCode.slice(0, 4);
-                    if (periods[newPeriodCode] === undefined) {
-                        newPeriodCode = Object.keys(periods)[Object.keys(periods).indexOf(tempPeriodCode) - 1];
-                        newPeriodCode = Object.keys(periods)[Object.keys(periods).indexOf(tempPeriodCode) - 1];
-                    }
+            /*
+             * Periode d'une note. Avant : periods[grade.codePeriode].isMockExam
+             * sans verifier que la periode existe -> plantage ("isMockExam")
+             * quand EcoleDirecte renvoie, pour une annee passee, des notes dont
+             * la periode n'est pas dans la liste. Ordre : periode exacte (hors
+             * examen blanc), periode parente (A001R001 -> A001), periode dont
+             * les dates contiennent la note, sinon une periode "Annee" creee.
+             */
+            const ensureFallbackPeriod = () => {
+                const code = "EDP-ANNEE";
+                if (!periods[code]) {
+                    periods[code] = {
+                        streak: 0,
+                        maxStreak: 0,
+                        name: "Année",
+                        code,
+                        startDate: new Date(0),
+                        endDate: new Date(8.64e15),
+                        isMockExam: false,
+                        MTname: "",
+                        MTapreciation: "",
+                        classGeneralAverage: "N/A",
+                        subjects: {},
+                    };
+                    subjectsComparativeInformation[code] = [];
+                    generalAverageHistory[code] = { generalAverages: [], dates: [] };
+                    classGeneralAverageHistory[code] = { classGeneralAverages: [], dates: [] };
+                    streakScoreHistory[code] = [];
                 }
+                return code;
+            };
+            const resolvePeriodCode = (grade) => {
+                const code = String(grade.codePeriode ?? "");
+                const usable = (key) => key && periods[key] && !periods[key].isMockExam;
+                if (usable(code)) return code;
+                if (usable(code.slice(0, 4))) return code.slice(0, 4);
+                if (periods[code]?.isMockExam) {
+                    const keys = Object.keys(periods);
+                    const previous = keys[keys.indexOf(code) - 1];
+                    if (usable(previous)) return previous;
+                }
+                const date = new Date(grade.date);
+                const byDate = Object.keys(periods).find((key) => usable(key) && periods[key].startDate <= date && date <= periods[key].endDate);
+                if (byDate) return byDate;
+                const first = Object.keys(periods).find(usable);
+                return first ?? ensureFallbackPeriod();
+            };
 
-                const periodCode = newPeriodCode;
+            for (let grade of gradesFromJson) {
+                const periodCode = resolvePeriodCode(grade);
                 const subjectCode = grade.codeMatiere + grade.codeSousMatiere;
                 // try to rebuild the subject if it doesn't exist (happen when changing school year)
                 if (periods[periodCode].subjects[subjectCode] === undefined) {
