@@ -381,3 +381,22 @@
     text-transform: none;
     color: rgb(var(--text-color-alt));
 }
+
+/* Haut de page plus aere (annee, periodes) */
+.mobile-grades-view {
+    padding-top: 30px;
+    gap: 18px;
+}
+
+.mobile-grades-view .mgr-year {
+    margin-bottom: 4px;
+}
+
+.mobile-grades-view .mgr-year .school-year-select-label {
+    white-space: nowrap;
+}
+
+.mobile-grades-view .mgr-year .school-year-ddm {
+    flex: 1 1 auto;
+    max-width: none;
+}
