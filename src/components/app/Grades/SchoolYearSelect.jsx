@@ -2,6 +2,7 @@ import { useContext } from "react";
 
 import { AppContext } from "../../../App";
 import { getCurrentSchoolYear } from "../../../utils/date";
+import DropDownMenu from "../../generic/UserInputs/DropDownMenu";
 
 import "./SchoolYearSelect.css";
 
@@ -24,9 +25,12 @@ export default function SchoolYearSelect({ resetGrades, className = "" }) {
 
     const years = Array.from({ length: PAST_YEARS + 1 }, (_, index) => currentStart - index);
 
-    const onChange = (event) => {
-        const next = event.target.value;
-        if (next === value) return;
+    const options = years.map((start) => (start === currentStart ? "current" : String(start)));
+    const labels = years.map((start) => `${start}-${start + 1}${start === currentStart ? " (en cours)" : ""}`);
+
+    // Menu de l'appli (la liste systeme du <select> detonnait).
+    const onChange = (next) => {
+        if (!next || next === value) return;
         if (next === "current") {
             settings.set("isSchoolYearEnabled", false);
         } else {
@@ -38,15 +42,17 @@ export default function SchoolYearSelect({ resetGrades, className = "" }) {
     };
 
     return (
-        <label className={`school-year-select ${className}`.trim()}>
+        <div className={`school-year-select ${className}`.trim()}>
             <span className="school-year-select-label">Année scolaire</span>
-            <select value={value} onChange={onChange}>
-                {years.map((start) => (
-                    <option key={start} value={start === currentStart ? "current" : String(start)}>
-                        {start}-{start + 1}{start === currentStart ? " (en cours)" : ""}
-                    </option>
-                ))}
-            </select>
-        </label>
+            <DropDownMenu
+                id={`${className || "school-year"}-ddm`}
+                name="school-year"
+                className="school-year-ddm"
+                options={options}
+                displayedOptions={labels}
+                selected={value}
+                onChange={onChange}
+            />
+        </div>
     );
 }
