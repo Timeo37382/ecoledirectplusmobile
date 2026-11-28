@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { AppContext } from "../../../App";
 import Grade from "./Grade";
 import { GradeSimulationTrigger } from "./GradeSimulation";
+import SchoolYearSelect from "./SchoolYearSelect";
 import { readSubjectColors, subjectAccent } from "../Homeworks/homeworkUi";
 
 import "./MobileGrades.css";
@@ -81,7 +82,7 @@ function AverageChart({ history, classAverage }) {
     );
 }
 
-export default function MobileGrades({ sortedGrades, selectedPeriod, setSelectedPeriod }) {
+export default function MobileGrades({ sortedGrades, selectedPeriod, setSelectedPeriod, resetGrades }) {
     const { useUserData, useUserSettings, accountsListState, activeAccount } = useContext(AppContext);
     const userData = useUserData();
     const settings = useUserSettings();
@@ -100,9 +101,12 @@ export default function MobileGrades({ sortedGrades, selectedPeriod, setSelected
     const currentAverage = toNumber(period?.generalAverage);
     const delta = previousAverage !== null && currentAverage !== null ? currentAverage - previousAverage : null;
 
+    const yearSelect = <SchoolYearSelect resetGrades={resetGrades} className="mgr-year" />;
+
     if (!sortedGrades) {
         return (
             <div className="mobile-grades-view">
+                {yearSelect}
                 <section className="mgr-card mgr-hero skeleton" />
                 {[0, 1, 2].map((index) => <section key={index} className="mgr-card mgr-subject skeleton" />)}
             </div>
@@ -113,6 +117,8 @@ export default function MobileGrades({ sortedGrades, selectedPeriod, setSelected
 
     return (
         <div className="mobile-grades-view">
+            {yearSelect}
+
             {/* Periodes */}
             {periodKeys.length > 1 && (
                 <div className="mgr-periods" role="tablist" aria-label="Période">

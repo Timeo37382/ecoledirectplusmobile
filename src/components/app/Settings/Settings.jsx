@@ -63,23 +63,6 @@ export default function Settings({ usersSettings, accountsList, getCurrentSchool
         globalSettings.isDevChannel.set(!globalSettings.isDevChannel.value);
     }
 
-    const handleSchoolYearChange = (newValue, side) => {
-        newValue = parseInt(newValue);
-        settings.set("isSchoolYearEnabled", true);
-
-        let schoolYear = structuredClone(settings.get("schoolYear"));
-        if (side === 0) {
-            schoolYear[0] = newValue;
-            schoolYear[1] = newValue + 1;
-        } else {
-            schoolYear[1] = newValue;
-            schoolYear[0] = newValue - 1;
-        }
-
-        resetUserData(false);
-        settings.set("schoolYear", schoolYear)
-    }
-
     function confettiAnimation() {
         const bounds = getZoomedBoudingClientRect(partyModeCheckbox.current.getBoundingClientRect());
         const origin = {
@@ -262,16 +245,6 @@ export default function Settings({ usersSettings, accountsList, getCurrentSchool
                     {accountsList.length > 1 ? <div className="setting" id="sync-settings">
                         <Switch id="synchronise-settings" label={<span>Mêmes paramètres pour tous les profils</span>} checked={globalSettings.shareSettings.value} onChange={() => { globalSettings.shareSettings.set(!globalSettings.shareSettings.value) }} /> <InfoButton className="setting-tooltip">Les paramètres seront synchronisés avec ceux du profil actif</InfoButton>
                     </div> : null}
-
-                    <div className="setting" id="school-year">
-                        <div className="setting-label">
-                            <Switch id="school-year-cb" label={<span>Année scolaire (expérimental)</span>} checked={settings.get("isSchoolYearEnabled")} onChange={(event) => { settings.set("isSchoolYearEnabled", event.target.checked); resetUserData(false); }} />
-                            <InfoButton className="school-year">Expérimental : permet d'obtenir les informations des années scolaires précédentes. Nous tentons de reconstruire les données perdues mais ne garantissons pas la véracité totale des informations</InfoButton>
-                        </div>
-                        <div id="shool-year-ni">
-                            <NumberInput min={1999} max={getCurrentSchoolYear()[0]} value={settings.get("schoolYear")[0]} onChange={(value) => handleSchoolYearChange(value, 0)} active={settings.get("isSchoolYearEnabled")} displayArrowsControllers={false} /><span className="separator"> - </span><NumberInput min={1999} max={getCurrentSchoolYear()[1]} value={settings.get("schoolYear")[1]} onChange={(value) => handleSchoolYearChange(value, 1)} active={settings.get("isSchoolYearEnabled")} displayArrowsControllers={false} />
-                        </div>
-                    </div>
 
                     {/* prevent switching to dev channel only if installed as standalone app and on safari due to redirecting issues */}
                     <div className={`setting${isStandaloneApp ? " disabled" : ""}`} id="dev-channel">

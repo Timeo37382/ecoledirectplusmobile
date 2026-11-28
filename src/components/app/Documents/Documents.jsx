@@ -39,7 +39,7 @@ export default function Documents({ fetchAdministrativeDocuments, isLoggedIn, ac
 
     const [oldCurrentYear, setOldCurrentYear] = useState('');
 
-    const [selectedYear, setSelectedYear] = useState(settings.get("isSchoolYearEnabled") ? settings.get("schoolYear").join("-") : availableYearsArray[availableYearsArray.length - 1]);
+    const [selectedYear, setSelectedYear] = useState(availableYearsArray[availableYearsArray.length - 1]);
     const [documents, setDocuments] = useState({ factures: [], notes: [], viescolaire: [], administratifs: [], entreprises: [] });
 
     // handle year change of dropdown

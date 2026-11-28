@@ -1,0 +1,51 @@
+/* Choix de l'annee scolaire des notes. 1rem = 10px. */
+
+.school-year-select {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+}
+
+.school-year-select-label {
+    font-size: var(--font-size-13);
+    font-weight: var(--font-weight-extra-bold);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: rgb(var(--text-color-alt));
+}
+
+.school-year-select select {
+    min-height: 34px;
+    padding: 0 30px 0 12px;
+    border: 1px solid rgba(var(--border-color-0), 0.5);
+    border-radius: 999px;
+    background-color: rgba(var(--background-color-0), 0.45);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23a6a6d9' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 14px;
+    color: rgb(var(--text-color-main));
+    font: inherit;
+    font-size: var(--font-size-14);
+    font-weight: var(--font-weight-semi-bold);
+    cursor: pointer;
+}
+
+.school-year-select select option {
+    background-color: rgb(var(--background-color-1));
+    color: rgb(var(--text-color-main));
+}
+
+/* Ordinateur : colonne etroite a cote des resultats */
+.school-year-select.results-school-year {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+}
+
+.school-year-select.results-school-year .school-year-select-label {
+    font-size: var(--font-size-12);
+}

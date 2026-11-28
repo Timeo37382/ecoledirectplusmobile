@@ -1992,7 +1992,7 @@ export default function App({ edpFetch }) {
     async function fetchUserTimeline(controller = (new AbortController())) {
         abortControllers.current.push(controller);
         const data = {
-            anneeScolaire: getUserSettingValue("isSchoolYearEnabled") ? getUserSettingValue("schoolYear").join("-") : ""
+            anneeScolaire: ""
         }
 
         edpFetch(`${apiRoot()}/v3/eleves/${accountsListState[activeAccount].id}/timeline.awp?verbe=get&v=${apiVersion}`,
@@ -2551,7 +2551,7 @@ export default function App({ edpFetch }) {
         abortControllers.current.push(controller);
         const userId = activeAccount;
         const data = {
-            anneeMessages: getUserSettingValue("isSchoolYearEnabled") ? getUserSettingValue("schoolYear").join("-") : getCurrentSchoolYear().join("-"),
+            anneeMessages: getCurrentSchoolYear().join("-"),
         }
         // handle special folders (this is done that way because special folders are not considered as folders by EcoleDirecte but need to be fetched differently)
         let specialFolderType = "received";
@@ -2642,7 +2642,7 @@ export default function App({ edpFetch }) {
         abortControllers.current.push(controller);
         const userId = activeAccount;
         const data = {
-            anneeMessages: getUserSettingValue("isSchoolYearEnabled") ? getUserSettingValue("schoolYear").join("-") : getCurrentSchoolYear().join("-"),
+            anneeMessages: getCurrentSchoolYear().join("-"),
         }
 
         const mode = (oldSortedMessages.find((item) => item.id === id).folderId === -1 || oldSortedMessages.find((item) => item.id === id).folderId === -4) ? "expediteur" : "destinataire";
@@ -2692,7 +2692,7 @@ export default function App({ edpFetch }) {
         abortControllers.current.push(controller);
         const userId = activeAccount;
         const data = {
-            anneeMessages: getUserSettingValue("isSchoolYearEnabled") ? getUserSettingValue("schoolYear").join("-") : getCurrentSchoolYear().join("-"),
+            anneeMessages: getCurrentSchoolYear().join("-"),
             action: "marquerCommeNonLu",
             ids: ids
         }
@@ -2734,7 +2734,7 @@ export default function App({ edpFetch }) {
     async function fetchSchoolLife(controller = (new AbortController())) {
         abortControllers.current.push(controller);
         const data = {
-            anneeScolaire: getUserSettingValue("isSchoolYearEnabled") ? getUserSettingValue("schoolYear").join("-") : ""
+            anneeScolaire: ""
         }
 
         edpFetch(`${apiRoot()}/v3/eleves/${accountsListState[activeAccount].id}/viescolaire.awp?verbe=get&v=${apiVersion}`,
@@ -3038,7 +3038,7 @@ export default function App({ edpFetch }) {
                 headers: {
                     "x-token": tokenState
                 },
-                body: `data=${encodeURIComponent(JSON.stringify({ action: "archiver", ids: [id], anneeMessages: getUserSettingValue("isSchoolYearEnabled") ? getUserSettingValue("schoolYear").join("-") : getCurrentSchoolYear().join("-") }))}`,
+                body: `data=${encodeURIComponent(JSON.stringify({ action: "archiver", ids: [id], anneeMessages: getCurrentSchoolYear().join("-") }))}`,
                 signal: controller.signal,
                 referrerPolicy: "no-referrer",
             },
@@ -3073,7 +3073,7 @@ export default function App({ edpFetch }) {
                 headers: {
                     "x-token": tokenState
                 },
-                body: `data=${encodeURIComponent(JSON.stringify({ action: "desarchiver", ids: [id], anneeMessages: getUserSettingValue("isSchoolYearEnabled") ? getUserSettingValue("schoolYear").join("-") : getCurrentSchoolYear().join("-") }))}`,
+                body: `data=${encodeURIComponent(JSON.stringify({ action: "desarchiver", ids: [id], anneeMessages: getCurrentSchoolYear().join("-") }))}`,
                 signal: controller.signal,
                 referrerPolicy: "no-referrer",
             },
@@ -3155,7 +3155,7 @@ export default function App({ edpFetch }) {
                 headers: {
                     "x-token": tokenState
                 },
-                body: `data=${JSON.stringify({ action: "supprimer", ids: [id], anneeMessages: getUserSettingValue("isSchoolYearEnabled") ? getUserSettingValue("schoolYear").join("-") : getCurrentSchoolYear().join("-"), idDossier: -5 })}`,
+                body: `data=${JSON.stringify({ action: "supprimer", ids: [id], anneeMessages: getCurrentSchoolYear().join("-"), idDossier: -5 })}`,
                 signal: controller.signal,
                 referrerPolicy: "no-referrer",
             },
@@ -3340,6 +3340,15 @@ export default function App({ edpFetch }) {
         setUserData(initData(accountsList.length));
         // localStorage.setItem("token", token);
         // localStorage.setItem("accountsList", JSON.stringify(accountsList));
+    }
+
+    // Annee des notes changee : on oublie les notes deja chargees (et leur tri)
+    // pour que l'onglet Notes recharge celles de la nouvelle annee.
+    function resetGrades() {
+        setGrades([]);
+        changeUserData("sortedGrades", undefined);
+        changeUserData("generalAverageHistory", undefined);
+        changeUserData("lastGrades", undefined);
     }
 
     function resetUserData(hard = true) {
@@ -3597,7 +3606,7 @@ export default function App({ edpFetch }) {
                             path: "grades"
                         },
                         {
-                            element: <Grades fetchUserGrades={fetchUserGrades} grades={grades} activeAccount={activeAccount} isLoggedIn={isLoggedIn} useUserData={useUserData} sortGrades={sortGrades} isTabletLayout={isTabletLayout} />,
+                            element: <Grades fetchUserGrades={fetchUserGrades} grades={grades} activeAccount={activeAccount} isLoggedIn={isLoggedIn} useUserData={useUserData} sortGrades={sortGrades} isTabletLayout={isTabletLayout} resetGrades={resetGrades} />,
                             path: ":userId/grades"
                         },
                         {

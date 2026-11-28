@@ -19,7 +19,7 @@ import {
 import "./Grades.css";
 import DOMSimulation from "./GradeSimulation";
 
-export default function Grades({ grades, fetchUserGrades, activeAccount, isLoggedIn, useUserData, sortGrades, isTabletLayout }) {
+export default function Grades({ grades, fetchUserGrades, activeAccount, isLoggedIn, useUserData, sortGrades, isTabletLayout, resetGrades }) {
     const userData = useUserData();
     // Disposition empilee (<= 869px, telephone et tablette) : meme seuil que
     // l'empilement des fenetres dans Window.css.
@@ -87,7 +87,7 @@ export default function Grades({ grades, fetchUserGrades, activeAccount, isLogge
         return (
             <div id="grades" className="mobile-grades">
                 <DOMSimulation>
-                    <MobileGrades sortedGrades={sortedGrades} selectedPeriod={selectedPeriod} setSelectedPeriod={setSelectedPeriod} />
+                    <MobileGrades sortedGrades={sortedGrades} selectedPeriod={selectedPeriod} setSelectedPeriod={setSelectedPeriod} resetGrades={resetGrades} />
                 </DOMSimulation>
                 <div className="mgr-extras">
                     <WindowsContainer name="grades-mobile-extras">
@@ -125,6 +125,7 @@ export default function Grades({ grades, fetchUserGrades, activeAccount, isLogge
                                     selectedDisplayType={selectedDisplayType}
                                     setSelectedDisplayType={setSelectedDisplayType} />
                                 : <Results
+                                    resetGrades={resetGrades}
                                     activeAccount={activeAccount}
                                     sortedGrades={sortedGrades}
                                     selectedPeriod={selectedPeriod}
