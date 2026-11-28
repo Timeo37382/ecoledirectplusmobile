@@ -4,6 +4,7 @@ import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 
 import PatchNotes from "./generic/PatchNotes";
 import WelcomePopUp from "./generic/WelcomePopUp";
+import WhatsNew, { WHATS_NEW_VERSION } from "./generic/WhatsNew";
 import ProxyErrorNotification from "./Errors/ProxyErrorNotification";
 import InstallAppPopUp from "./generic/PopUps/InstallAppPopUp";
 
@@ -21,6 +22,7 @@ export default function Root({ currentEDPVersion, token, accountsList, fakeLogin
 
     const [isNewUser, setIsNewUser] = useState(false);
     const [isNewEDPVersion, setIsNewEDPVersion] = useState(false);
+    const [showWhatsNew, setShowWhatsNew] = useState(false);
     const [popUp, setPopUp] = useState(false);
     const [isAdmin, setIsAdmin] = useState((!process.env.NODE_ENV || process.env.NODE_ENV === "development"));
 
@@ -124,6 +126,15 @@ export default function Root({ currentEDPVersion, token, accountsList, fakeLogin
             setPopUp(false);
         }
     }, [isNewUser, isNewEDPVersion]);
+
+    // Afficher "Quoi de neuf" pour les utilisateurs existants au 1er lancement de cette version mobile
+    useEffect(() => {
+        if (localStorage.getItem("EDPMobileWhatsNew") !== WHATS_NEW_VERSION) {
+            // Délai pour ne pas superposer avec les autres pop-ups au chargement
+            const timer = setTimeout(() => setShowWhatsNew(true), 800);
+            return () => clearTimeout(timer);
+        }
+    }, []);
 
 
     // re-login
@@ -469,6 +480,7 @@ export default function Root({ currentEDPVersion, token, accountsList, fakeLogin
             </div>
             {popUp === "newUser" && <WelcomePopUp currentEDPVersion={currentEDPVersion} onClose={() => { setIsNewUser(false); localStorage.setItem("EDPVersion", currentEDPVersion); }} />}
             {popUp === "newEDPVersion" && <PatchNotes currentEDPVersion={currentEDPVersion} onClose={() => { setIsNewEDPVersion(false); localStorage.setItem("EDPVersion", currentEDPVersion); }} />}
+            {showWhatsNew && popUp === false && <WhatsNew onClose={() => { setShowWhatsNew(false); localStorage.setItem("EDPMobileWhatsNew", WHATS_NEW_VERSION); }} />}
             {proxyError && <ProxyErrorNotification />}
             {/* Telephone, avant connexion : proposer le raccourci sur l'ecran
                 d'accueil. Attend que les autres pop-ups soient fermees. */}
