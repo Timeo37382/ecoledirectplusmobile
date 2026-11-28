@@ -162,10 +162,11 @@ export default function Information({ sortedGrades, activeAccount, selectedPerio
                             <div className="number-name">Note</div>
                             <div className="number-value">{selectedElement.value.toString().replace(".", ",")}{isNaN(selectedElement.value) ? null : <sub>/{selectedElement.scale}</sub>}</div>
                         </div>
-                        <div>
+                        {/* Moyenne de classe : seulement si l'etablissement la publie */}
+                        {!isNaN(selectedElement.classAverage) && <div>
                             <div className="number-name">Moyenne</div>
-                            <div className="number-value">{selectedElement.classAverage.toString().replace(".", ",")}{isNaN(selectedElement.classAverage) ? null : <sub>/{selectedElement.scale}</sub>}</div>
-                        </div>
+                            <div className="number-value">{selectedElement.classAverage.toString().replace(".", ",")}<sub>/{selectedElement.scale}</sub></div>
+                        </div>}
                         {grades.get("gradesEnabledFeatures")?.moyenneMin && <div> {/* Pour le bug de Label avec certaines notes ne contenant pas la moyenne min et max */}
                             <div className="number-name">Min</div>
                             <div className="number-value">{selectedElement.classMin.toString().replace(".", ",")}{isNaN(selectedElement.classMin) ? null : <sub>/{selectedElement.scale}</sub>}</div>
@@ -231,10 +232,10 @@ export default function Information({ sortedGrades, activeAccount, selectedPerio
                             <div className="number-name">Moyenne</div>
                             <div className="number-value">{selectedElement.average.toString().replace(".", ",")}{isNaN(selectedElement.average) ? null : <sub>/20</sub>}</div>
                         </div>
-                        <div>
+                        {!isNaN(selectedElement.classAverage) && <div>
                             <div className="number-name">Classe</div>
-                            <div className="number-value">{selectedElement.classAverage.toString().replace(".", ",")}{isNaN(selectedElement.classAverage) ? null : <sub>/20</sub>}</div>
-                        </div>
+                            <div className="number-value">{selectedElement.classAverage.toString().replace(".", ",")}<sub>/20</sub></div>
+                        </div>}
                         {grades.get("gradesEnabledFeatures")?.moyenneMin && <div>
                             <div className="number-name">Min</div>
                             <div className="number-value">{selectedElement.minAverage.toString().replace(".", ",")}{isNaN(selectedElement.minAverage) ? null : <sub>/20</sub>}</div>

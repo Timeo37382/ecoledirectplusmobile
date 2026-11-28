@@ -1302,6 +1302,26 @@ export default function App({ edpFetch }) {
         enabledFeatures.moyenneMax = settings.moyenneMax;
         enabledFeatures.coefficient = settings.coefficientNote;
         enabledFeatures.rank = settings.moyenneRang;
+        enabledFeatures.classAverage = settings.moyenneClasse !== false;
+
+        // Moyenne de classe non publiee par l'etablissement : on n'en affiche
+        // aucune. Sans ca, EDP recalculait une moyenne de classe a partir de
+        // celles de quelques devoirs (chiffre que le lycee ne publie pas).
+        if (settings.moyenneClasse === false) {
+            for (const period in periods) {
+                periods[period].classGeneralAverage = "N/A";
+                for (const subject in periods[period].subjects) {
+                    const currentSubject = periods[period].subjects[subject];
+                    currentSubject.classAverage = "N/A";
+                    for (const grade of currentSubject.grades) {
+                        grade.classAverage = "N/A";
+                    }
+                }
+                if (classGeneralAverageHistory[period]) {
+                    classGeneralAverageHistory[period] = { classGeneralAverages: [], dates: [] };
+                }
+            }
+        }
 
         // add the average of all subjects a special type of chart
         for (const period in periods) {

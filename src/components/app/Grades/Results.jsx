@@ -112,7 +112,7 @@ export default function Results({ activeAccount, sortedGrades, selectedPeriod, s
                         </div>
                         <div className="general-average">
                             <span>Moyenne Générale</span>
-                            {sortedGrades && sortedGrades[selectedPeriod] && sortedGrades[selectedPeriod].classGeneralAverage !== undefined && sortedGrades[selectedPeriod].classGeneralAverage !== null && sortedGrades[selectedPeriod].classGeneralAverage !== ""
+                            {sortedGrades && sortedGrades[selectedPeriod] && sortedGrades[selectedPeriod].classGeneralAverage !== undefined && sortedGrades[selectedPeriod].classGeneralAverage !== null && sortedGrades[selectedPeriod].classGeneralAverage !== "" && !isNaN(sortedGrades[selectedPeriod].classGeneralAverage)
                                 ? <Tooltip >
                                     <TooltipTrigger>
                                         <span>
@@ -195,7 +195,7 @@ export default function Results({ activeAccount, sortedGrades, selectedPeriod, s
                                                     </td>
                                                     <td className="grades-cell">
                                                         {el.isCategory ? <div className="category-info">
-                                                            <span>Classe : <Grade grade={{ value: el.classAverage }} /></span><span>Min : <Grade grade={{ value: (el.minAverage < el.average ? el.minAverage : el.average) }} /></span><span>Max : <Grade grade={{ value: (el.maxAverage > el.average ? el.maxAverage : el.average) }} /></span>
+                                                            {!isNaN(el.classAverage) && <span>Classe : <Grade grade={{ value: el.classAverage }} /></span>}<span>Min : <Grade grade={{ value: (el.minAverage < el.average ? el.minAverage : el.average) }} /></span><span>Max : <Grade grade={{ value: (el.maxAverage > el.average ? el.maxAverage : el.average) }} /></span>
                                                         </div>
                                                             :
                                                             <div className="grades-values">
