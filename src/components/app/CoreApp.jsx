@@ -11,6 +11,7 @@ import Messaging from "./Messaging/Messaging";
 import Settings from "./Settings/Settings";
 import Account from "./Account/Account";
 import SchoolLife from "./SchoolLife/SchoolLife";
+import Documents from "./Documents/Documents";
 import Feedback from "../Feedback/Feedback";
 import LoginBottomSheet from "../Login/LoginBottomSheet";
 
@@ -27,6 +28,7 @@ export { Messaging };
 export { Settings };
 export { Account };
 export { SchoolLife };
+export { Documents };
 export { Feedback };
 export { LoginBottomSheet };
 

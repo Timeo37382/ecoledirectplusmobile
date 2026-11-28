@@ -1,0 +1,61 @@
+/* Page Documents. Meme style que Vie scolaire / Parametres. 1rem = 10px.
+ * Les styles des fichiers (.file-box, .document-category...) viennent de
+ * Account.css, d'ou cette page est issue. */
+
+body:has(#documents-page) {
+    background-color: rgb(var(--background-color-1));
+}
+
+#documents-box {
+    width: 100%;
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 50px clamp(10px, calc(4vw - 5px), 30px) 30px;
+}
+
+#documents-box h1 {
+    font-size: var(--font-size-32);
+    text-align: center;
+    margin-bottom: 28px;
+}
+
+#documents-page .frame {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid rgba(var(--border-color-0), 0.35);
+    border-radius: 18px;
+    background-color: rgba(var(--background-color-0), 0.35);
+    animation: account-go-in .5s var(--timing-function-spring-effect) both;
+}
+
+#documents-page .frame .frame-heading {
+    margin: 0;
+    padding: 2px 0;
+    text-align: left;
+    font-size: var(--font-size-13);
+    font-weight: var(--font-weight-extra-bold);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: rgb(var(--text-color-alt));
+}
+
+#documents-page .no-available-documents {
+    min-height: 220px;
+}
+
+@media only screen and (max-width: 450px) {
+    #documents-box h1 {
+        font-size: var(--font-size-24);
+        margin-bottom: 18px;
+    }
+
+    #documents-page .frame {
+        padding: 14px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #documents-page .frame {
+        animation: none;
+    }
+}

@@ -3,13 +3,19 @@ body:has(#account) {
 }
 
 #account {
-    height: 100%;
-    padding: 30px clamp(10px, calc(4vw), 30px);
+    padding: 50px clamp(10px, calc(4vw - 5px), 30px) 30px;
 
+    /* Une seule carte (Profil) : centree, largeur confortable */
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr;
-    gap: clamp(20px, 3vw, 50px);
+    grid-template-columns: minmax(0, 620px);
+    justify-content: center;
+    align-content: start;
+    gap: 28px;
+}
+
+#account .account-title {
+    font-size: var(--font-size-32);
+    text-align: center;
 }
 
 /* Cartes : meme style que les sections des Parametres */
@@ -232,11 +238,14 @@ body:has(#account) {
 }
 @media only screen and (max-width: 869px) {
     #account {
-        height: auto;
         /* minmax(0, 1fr) : la colonne ne s'elargit jamais au-dela de l'ecran
            (avec "auto", le contenu le plus large faisait deborder la page). */
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto;
+        gap: 18px;
+    }
+
+    #account .account-title {
+        font-size: var(--font-size-24);
     }
 
     #account #documents {
@@ -377,9 +386,6 @@ body:has(#account) {
     animation: account-go-in .5s var(--timing-function-spring-effect) both;
 }
 
-#account > .frame:nth-child(1) { animation-delay: 0ms; }
-#account > .frame:nth-child(2) { animation-delay: 50ms; }
-#account > .frame:nth-child(3) { animation-delay: 100ms; }
 
 /* Contenu du profil : petite cascade a l'interieur de la carte */
 #profile .profile-hero,

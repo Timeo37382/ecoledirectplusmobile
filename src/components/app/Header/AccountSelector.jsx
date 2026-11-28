@@ -12,7 +12,7 @@ import DropDownArrow from "../../graphics/DropDownArrow";
 import SettingsIcon from "../../graphics/SettingsIcon";
 import AccountIcon from "../../graphics/AccountIcon";
 import SchoolLifeIcon from "../../graphics/SchoolLifeIcon";
-import PatchNotesIcon from "../../graphics/PatchNotesIcon";
+import DocumentsIcon from "../../graphics/DocumentsIcon";
 import LogoutIcon from "../../graphics/LogoutIcon";
 
 import { AppContext } from "../../../App";
@@ -172,9 +172,9 @@ export default function AccountSelector({ accountsList, activeAccount, setActive
                         </div>
                         <div className="links">
                             <Link to={`/app/${activeAccount}/settings`} id="settings-page" onClick={handleClose}><SettingsIcon /> <span className="link-text">Paramètres</span></Link>
-                            <Link to={`/app/${activeAccount}/account`} id="account-page" onClick={handleClose}><AccountIcon /> <span className="link-text">Compte</span></Link>
+                            <Link to={`/app/${activeAccount}/account`} id="account-page" onClick={handleClose}><AccountIcon /> <span className="link-text">Profil</span></Link>
                             <Link to={`/app/${activeAccount}/school-life`} id="school-life-page" onClick={handleClose}><SchoolLifeIcon /> <span className="link-text">Vie scolaire</span></Link>
-                            <Link to="#patch-notes" replace={true} id="patch-notes" onClick={handleClose}><PatchNotesIcon /> <span className="link-text">Patch Notes</span></Link>
+                            <Link to={`/app/${activeAccount}/documents`} id="documents-page" onClick={handleClose}><DocumentsIcon /> <span className="link-text">Documents</span></Link>
                         </div>
                         <div className="change-display-theme-shortcut">
                             <DisplayThemeController selected={settings.get("displayTheme")} onChange={(newValue) => settings.set("displayTheme", newValue)} fieldsetName="display-theme-shortcut" />

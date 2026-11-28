@@ -38,6 +38,7 @@ const Messaging = lazy(() => import("./components/app/CoreApp").then((module) =>
 const Settings = lazy(() => import("./components/app/CoreApp").then((module) => { return { default: module.Settings } }));
 const Account = lazy(() => import("./components/app/CoreApp").then((module) => { return { default: module.Account } }));
 const SchoolLife = lazy(() => import("./components/app/CoreApp").then((module) => { return { default: module.SchoolLife } }));
+const Documents = lazy(() => import("./components/app/CoreApp").then((module) => { return { default: module.Documents } }));
 const Feedback = lazy(() => import("./components/app/CoreApp").then((module) => { return { default: module.Feedback } }));
 const LoginBottomSheet = lazy(() => import("./components/app/CoreApp").then((module) => { return { default: module.LoginBottomSheet } }));
 
@@ -3459,7 +3460,7 @@ export default function App({ edpFetch }) {
                             path: "account",
                         },
                         {
-                            element: <Account schoolLife={schoolLife} fetchSchoolLife={fetchSchoolLife} fetchAdministrativeDocuments={fetchAdministrativeDocuments} sortSchoolLife={sortSchoolLife} isLoggedIn={isLoggedIn} activeAccount={activeAccount} />,
+                            element: <Account activeAccount={activeAccount} />,
                             path: ":userId/account"
                         },
                         {
@@ -3469,6 +3470,14 @@ export default function App({ edpFetch }) {
                         {
                             element: <SchoolLife schoolLife={schoolLife} fetchSchoolLife={fetchSchoolLife} isLoggedIn={isLoggedIn} activeAccount={activeAccount} />,
                             path: ":userId/school-life"
+                        },
+                        {
+                            element: <Navigate to={`/app/${activeAccount}/documents`} replace={true} />,
+                            path: "documents",
+                        },
+                        {
+                            element: <Documents fetchAdministrativeDocuments={fetchAdministrativeDocuments} isLoggedIn={isLoggedIn} activeAccount={activeAccount} />,
+                            path: ":userId/documents"
                         },
                         {
                             element: <Navigate to={`/app/${activeAccount}/settings`} replace={true} />,
