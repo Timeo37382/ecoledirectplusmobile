@@ -94,8 +94,31 @@ export default function Notebook({ hideDateController = false }) {
         return dates[newDateIdx];
     }
 
+    // Telephone : la carte choisie s'elargit (transition de 0,2 s) et le
+    // defilement "aimante" les cartes. Mesurer pendant l'agrandissement
+    // decentrait la carte : on centre une fois la transition finie.
+    const centerTimer = useRef(null);
+    function centerOnPhone(element) {
+        const container = notebookContainerRef.current;
+        if (!container) return;
+        clearTimeout(centerTimer.current);
+        const center = () => {
+            if (!element.isConnected || !notebookContainerRef.current) return;
+            const bounds = element.getBoundingClientRect();
+            const containerBounds = container.getBoundingClientRect();
+            const left = bounds.x - containerBounds.x + container.scrollLeft - (container.clientWidth - bounds.width) / 2;
+            container.scrollTo({ left, behavior: "smooth" });
+        };
+        center();
+        centerTimer.current = setTimeout(center, 260);
+    }
+
     function customScrollIntoView(element) {
         const container = notebookContainerRef.current;
+        if (window.matchMedia("(max-width: 869px)").matches) {
+            centerOnPhone(element);
+            return;
+        }
 
         const elements = container.querySelectorAll(".notebook-day");
 

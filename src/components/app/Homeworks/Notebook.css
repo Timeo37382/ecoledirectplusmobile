@@ -290,6 +290,11 @@
     }
     .notebook-container .notebook-day {
         scroll-snap-align: center;
+        /* Agrandissement plus doux : les autres jours font deja 85 % de large. */
+        width: min(300px, 85%);
+    }
+    .notebook-container .notebook-day.selected {
+        width: 100%;
     }
 }
 
