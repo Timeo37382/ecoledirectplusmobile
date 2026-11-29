@@ -17,6 +17,45 @@ const SAVE_DELAY_MS = 800;
 // differentes (orange / dore, saumon / rose) > 25.
 export const MIN_COLOR_DISTANCE = 18;
 
+/*
+ * Couleurs d'origine de l'emploi du temps (celles d'EcoleDirecte), gardees a
+ * chaque lecture de l'emploi du temps : le cahier de texte et les notes
+ * reprennent ainsi la couleur de chaque matiere, meme sans couleur choisie.
+ * Cle : code matiere ET nom de matiere (les notes n'ont pas toujours le meme
+ * code que l'emploi du temps).
+ */
+const DEFAULTS_PREFIX = "edp-subject-default-colors-";
+
+export function rememberDefaultSubjectColors(accountId, courses) {
+    if (accountId === undefined || accountId === null || !Array.isArray(courses)) return;
+    try {
+        const stored = JSON.parse(localStorage.getItem(DEFAULTS_PREFIX + accountId) ?? "null") ?? {};
+        let changed = false;
+        for (const course of courses) {
+            const color = String(course?.color ?? "").trim().toLowerCase();
+            if (!/^#[0-9a-f]{6}$/.test(color)) continue;
+            const keys = [course.codeMatiere, course.matiere].map((value) => String(value ?? "").trim().toUpperCase());
+            for (const key of keys) {
+                if (key && stored[key] !== color) {
+                    stored[key] = color;
+                    changed = true;
+                }
+            }
+        }
+        if (changed) localStorage.setItem(DEFAULTS_PREFIX + accountId, JSON.stringify(stored));
+    } catch {
+        // Stockage plein ou indisponible : couleurs calculees a la place.
+    }
+}
+
+export function readDefaultSubjectColors(accountId) {
+    try {
+        return JSON.parse(localStorage.getItem(DEFAULTS_PREFIX + accountId) ?? "null") ?? {};
+    } catch {
+        return {};
+    }
+}
+
 export function subjectKey(course) {
     return String(course.codeMatiere || course.subject || course.matiere || "").trim().toUpperCase();
 }

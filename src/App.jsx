@@ -22,6 +22,7 @@ import { areOccurenciesEqual, createUserLists, encrypt, decrypt, getBrowser } fr
 import { getCurrentSchoolYear } from "./utils/date";
 import { NOTIFICATION_TYPES, buildSnapshot, diffSnapshots, readSnapshot, writeSnapshot, readFeed, writeFeed, notifyEvents } from "./utils/notifications";
 import { isServerPushActiveFor } from "./utils/push";
+import { rememberDefaultSubjectColors } from "./utils/subjectColors";
 import { apiRoot, bodyContentType, isProxyTransport, setTransport, TRANSPORT, SESSION_IDENTITY, SESSION_IDENTITY_HEADER, MOBILE_API_VERSION, setSessionIdentity } from "./utils/api";
 import EdpuLogo from "./components/graphics/EdpuLogo";
 import { tr } from "date-fns/locale";
@@ -2229,6 +2230,7 @@ export default function App({ edpFetch }) {
                 throw new Error(timetableResponse.message || "EcoleDirecte n’a pas pu fournir l’emploi du temps.");
             }
 
+            rememberDefaultSubjectColors(accountsListState[activeAccount].id, timetableResponse.data);
             const timetableToken = timetableResponse.token || tokenState;
             setTokenState((old) => timetableResponse.token || old);
 
@@ -3768,6 +3770,7 @@ export default function App({ edpFetch }) {
             ),
         ]);
         setTokenState((old) => token || old);
+        if (Array.isArray(courses)) rememberDefaultSubjectColors(account.id, courses);
 
         return {
             grades: grades?.notes,

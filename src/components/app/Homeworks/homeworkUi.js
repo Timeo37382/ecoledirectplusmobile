@@ -1,16 +1,21 @@
-import { subjectKey } from "../../../utils/subjectColors";
+import { readDefaultSubjectColors, subjectKey } from "../../../utils/subjectColors";
 
 /* Outils d'affichage communs au cahier de texte (telephone et ordinateur). */
 
 const COLORS_PREFIX = "edp-subject-colors-";
 
-/** Couleurs personnalisees des matieres (choisies dans l'emploi du temps). */
+/**
+ * Couleurs des matieres : celles de l'emploi du temps (EcoleDirecte), puis
+ * par-dessus celles choisies par l'eleve dans l'emploi du temps.
+ */
 export function readSubjectColors(accountId) {
+    let custom = {};
     try {
-        return JSON.parse(localStorage.getItem(COLORS_PREFIX + accountId) ?? "null")?.colors ?? {};
+        custom = JSON.parse(localStorage.getItem(COLORS_PREFIX + accountId) ?? "null")?.colors ?? {};
     } catch {
-        return {};
+        custom = {};
     }
+    return { ...readDefaultSubjectColors(accountId), ...custom };
 }
 
 /**
@@ -20,6 +25,9 @@ export function readSubjectColors(accountId) {
 export function subjectAccent(task, colors = {}) {
     const key = subjectKey({ codeMatiere: task?.subjectCode, subject: task?.subject });
     if (colors[key]) return colors[key];
+    // Meme matiere sous un autre code (ex. notes) : par le nom.
+    const nameKey = String(task?.subject ?? "").trim().toUpperCase();
+    if (nameKey && colors[nameKey]) return colors[nameKey];
     let hue = 0;
     for (const char of key || "?") hue = (hue * 31 + char.charCodeAt(0)) % 360;
     return `hsl(${hue} 62% 62%)`;
