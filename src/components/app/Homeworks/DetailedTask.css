@@ -308,3 +308,27 @@
     align-items: center;
     justify-content: center;
 }
+
+/* En-tete de la fenetre d'un devoir : matiere, "Controle" et croix sur la
+   premiere ligne, bouton "A faire / Fait" en dessous. Avant, sur telephone, le
+   retour a la ligne mettait la croix au milieu, a cote du bouton. */
+.interrogation-popup-header .interrogation-popup-subject { order: 1; min-width: 0; }
+.interrogation-popup-header .interrogation-alert { order: 2; }
+.interrogation-popup-header .interrogation-popup-close {
+    order: 3;
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border-radius: 50%;
+    background: rgba(var(--text-color-main), 0.08);
+    font-size: var(--font-size-16);
+    font-weight: var(--font-weight-extra-bold);
+}
+.interrogation-popup-header .interrogation-popup-done {
+    order: 4;
+    flex-basis: 100%;
+    justify-content: flex-start;
+}
