@@ -98,7 +98,23 @@ self.addEventListener("notificationclick", (event) => {
     })());
 });
 
-// Notification envoyee par le serveur (api/push.js), appli fermee ou non.
+// Notification envoyee par le serveur (api/push.js).
+// - Appli fermee ou en arriere-plan : notification systeme.
+// - Appli ouverte a l'ecran : uniquement la notification "facon Xbox" de
+//   l'appli (UpdatesIsland), pas de notification systeme.
+const IS_APPLE = /iphone|ipad|ipod|macintosh/i.test(self.navigator.userAgent) && !/chrome|android/i.test(self.navigator.userAgent);
+
+function showSystemNotification(payload) {
+    return self.registration.showNotification(payload.title || "Ecole Directe Plus", {
+        body: payload.body || "",
+        tag: payload.tag,
+        icon: "/images/EDP-logo-192.png",
+        // Petite icone de la barre d etat Android (sinon celle de Chrome).
+        badge: "/images/EDP-notification-badge.png",
+        data: { url: payload.url || "/" },
+    });
+}
+
 self.addEventListener("push", (event) => {
     let payload = {};
     try {
@@ -106,12 +122,20 @@ self.addEventListener("push", (event) => {
     } catch {
         payload = { title: "Ecole Directe Plus", body: event.data ? event.data.text() : "" };
     }
-    event.waitUntil(self.registration.showNotification(payload.title || "Ecole Directe Plus", {
-        body: payload.body || "",
-        tag: payload.tag,
-        icon: "/images/EDP-logo-192.png",
-        // Petite icone de la barre d etat Android (sinon celle de Chrome).
-        badge: "/images/EDP-notification-badge.png",
-        data: { url: payload.url || "/" },
-    }));
+    event.waitUntil((async () => {
+        const windows = await clients.matchAll({ type: "window", includeUncontrolled: true });
+        const visible = windows.filter((client) => client.visibilityState === "visible" && new URL(client.url).origin === self.location.origin);
+        if (visible.length === 0) {
+            return showSystemNotification(payload);
+        }
+        visible.forEach((client) => client.postMessage({ type: "edp-push", payload }));
+        // Safari exige qu'un push affiche une notification (sinon il finit par
+        // couper l'abonnement) : on l'affiche et on la retire aussitot.
+        if (IS_APPLE) {
+            await showSystemNotification(payload);
+            const shown = await self.registration.getNotifications(payload.tag ? { tag: payload.tag } : undefined);
+            shown.forEach((notification) => notification.close());
+        }
+        return undefined;
+    })());
 });

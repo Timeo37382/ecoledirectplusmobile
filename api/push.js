@@ -312,7 +312,7 @@ async function pushEvents(record, events) {
         const failed = [];
         let error = null;
         for (const event of events) {
-            const result = await sendPush(record.subscription, { title: event.title, body: event.body, tag: event.id, url: urlFor(event.path) });
+            const result = await sendPush(record.subscription, { title: event.title, body: event.body, tag: event.id, url: urlFor(event.path), type: event.type, path: event.path });
             if (result === "gone") return { gone: true, failed: [], error: null };
             if (result !== "sent") {
                 failed.push(event);
@@ -326,6 +326,8 @@ async function pushEvents(record, events) {
         body: summarize(events),
         tag: "edp-updates-summary",
         url: urlFor("dashboard"),
+        type: "summary",
+        path: "dashboard",
     });
     if (result === "gone") return { gone: true, failed: [], error: null };
     return result === "sent" ? { gone: false, failed: [], error: null } : { gone: false, failed: events, error: result };
@@ -605,6 +607,7 @@ export default async function handler(req, res) {
                             title: "Notification de test",
                             body: "Les notifications EDP marchent, même appli fermée.",
                             tag: "edp-broadcast-test",
+                            type: "test",
                             url: `/app/${record.accountIndex ?? 0}/dashboard`,
                         });
                         outcome = alive ? "sent" : "gone";
@@ -702,6 +705,7 @@ export default async function handler(req, res) {
                 title: "Notification de test",
                 body: "Ça marche : tu recevras les nouveautés même appli fermée.",
                 tag: "edp-self-test",
+                type: "test",
                 url: `/app/${record.accountIndex ?? 0}/dashboard`,
             });
             if (!alive) {

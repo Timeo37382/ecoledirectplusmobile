@@ -15,7 +15,7 @@ import "./UpdatesIsland.css";
  * envoye par window.dispatchEvent(new CustomEvent("edp-island-preview", { detail: [evenements] })).
  */
 
-const TYPE_LABELS = { grade: "Nouvelle note", homework: "Cahier de texte", message: "Messagerie", course: "Emploi du temps", schoollife: "Vie scolaire", document: "Documents", test: "Test" };
+const TYPE_LABELS = { grade: "Nouvelle note", homework: "Cahier de texte", message: "Messagerie", course: "Emploi du temps", schoollife: "Vie scolaire", document: "Documents", summary: "Nouveautés", test: "Test" };
 const TIMINGS = { dot: 550, open: 650, perEvent: 3600, swap: 260, close: 500, gone: 350 };
 
 export default function UpdatesIsland() {

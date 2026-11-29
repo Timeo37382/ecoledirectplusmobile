@@ -3858,6 +3858,54 @@ export default function App({ edpFetch }) {
     const checkForUpdatesRef = useRef(checkForUpdates);
     checkForUpdatesRef.current = checkForUpdates;
 
+    // Push du serveur recu pendant que l'appli est a l'ecran : le service
+    // worker ne montre pas de notification systeme et nous l'envoie ; on
+    // l'affiche facon Xbox (UpdatesIsland).
+    const handlePushInAppRef = useRef(null);
+    handlePushInAppRef.current = (payload) => {
+        const url = String(payload?.url ?? "");
+        const match = url.match(/^\/app\/(\d+)\/([^/?#]+)/);
+        const event = {
+            id: payload?.tag || `push-${Date.now()}`,
+            type: payload?.type || "test",
+            at: Date.now(),
+            title: payload?.title ?? "",
+            body: payload?.body ?? "",
+            path: payload?.path || match?.[2] || "dashboard",
+        };
+        const account = accountsListState[activeAccount];
+        const otherAccount = match && Number(match[1]) !== Number(activeAccount);
+        if (otherAccount || !account) {
+            // Nouveaute d'un autre compte que celui ouvert : notification systeme.
+            navigator.serviceWorker?.getRegistration().then((registration) => registration?.showNotification(event.title, {
+                body: event.body,
+                tag: event.id,
+                icon: "/images/EDP-logo-192.png",
+                badge: "/images/EDP-notification-badge.png",
+                data: { url: url || "/" },
+            })).catch(() => {});
+            return;
+        }
+        if (event.type === "test" || event.type === "summary") {
+            // Tests et resumes : seulement l'animation, pas dans le fil.
+            window.dispatchEvent(new CustomEvent("edp-island-preview", { detail: [event] }));
+            return;
+        }
+        const oldFeed = readFeed(account.id);
+        if (oldFeed.some((item) => item.id === event.id)) return;
+        writeFeed(account.id, [event, ...oldFeed]);
+        setUpdatesFeed(readFeed(account.id));
+    };
+
+    useEffect(() => {
+        if (!("serviceWorker" in navigator)) return undefined;
+        const onMessage = (message) => {
+            if (message.data?.type === "edp-push") handlePushInAppRef.current?.(message.data.payload);
+        };
+        navigator.serviceWorker.addEventListener("message", onMessage);
+        return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+    }, []);
+
     useEffect(() => {
         const account = accountsListState[activeAccount];
         setUpdatesFeed(account ? readFeed(account.id) : []);
