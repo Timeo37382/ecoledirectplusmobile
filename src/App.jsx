@@ -3698,6 +3698,7 @@ export default function App({ edpFetch }) {
     const [updatesFeed, setUpdatesFeed] = useState([]);
     const updatesCheckRunning = useRef(false);
     const lastUpdatesCheck = useRef(0);
+    const updatesRetries = useRef(0);
 
     // Donnees brutes utiles a la detection. Une requete qui echoue renvoie
     // undefined pour sa partie : la comparaison l'ignore simplement.
@@ -3744,24 +3745,28 @@ export default function App({ edpFetch }) {
         };
 
         const messagesPath = account.accountType === "E" ? `eleves/${account.id}` : `familles/${account.familyId}`;
-        const grades = await post(`${apiRoot()}/v3/eleves/${account.id}/notes.awp?verbe=get&v=${apiVersion}`, `data=${JSON.stringify({ anneeScolaire: "" })}`);
-        const homeworks = await post(`${apiRoot()}/v3/Eleves/${account.id}/cahierdetexte.awp?verbe=get&v=${apiVersion}`, "data={}");
-        const messages = await post(
-            `${apiRoot()}/v3/${messagesPath}/messages.awp?force=false&typeRecuperation=received&idClasseur=0&orderBy=date&order=desc&query=&onlyRead=&getAll=1&verbe=get&v=${apiVersion}`,
-            `data=${JSON.stringify({ anneeMessages: getCurrentSchoolYear().join("-") })}`,
-        );
-        const courses = await post(
-            `${apiRoot()}/v3/E/${account.id}/emploidutemps.awp?verbe=get&v=${apiVersion}`,
-            `data=${JSON.stringify({ dateDebut: getLocalISODate(today), dateFin: getLocalISODate(weekLater), avecTrous: false })}`,
-        );
-        const schoolLife = await post(
-            `${apiRoot()}/v3/eleves/${account.id}/viescolaire.awp?verbe=get&v=${apiVersion}`,
-            `data=${JSON.stringify({ anneeScolaire: "" })}`,
-        );
-        const documents = await post(
-            `${apiRoot()}/v3/${account.accountType === "E" ? "eleves" : "famille"}Documents.awp?archive=&verbe=get&v=${apiVersion}`,
-            "data={}",
-        );
+        // Les 6 requetes en meme temps (avant : l'une apres l'autre, les
+        // nouveautes n'apparaissaient qu'une dizaine de secondes apres le lancement).
+        const [grades, homeworks, messages, courses, schoolLife, documents] = await Promise.all([
+            post(`${apiRoot()}/v3/eleves/${account.id}/notes.awp?verbe=get&v=${apiVersion}`, `data=${JSON.stringify({ anneeScolaire: "" })}`),
+            post(`${apiRoot()}/v3/Eleves/${account.id}/cahierdetexte.awp?verbe=get&v=${apiVersion}`, "data={}"),
+            post(
+                `${apiRoot()}/v3/${messagesPath}/messages.awp?force=false&typeRecuperation=received&idClasseur=0&orderBy=date&order=desc&query=&onlyRead=&getAll=1&verbe=get&v=${apiVersion}`,
+                `data=${JSON.stringify({ anneeMessages: getCurrentSchoolYear().join("-") })}`,
+            ),
+            post(
+                `${apiRoot()}/v3/E/${account.id}/emploidutemps.awp?verbe=get&v=${apiVersion}`,
+                `data=${JSON.stringify({ dateDebut: getLocalISODate(today), dateFin: getLocalISODate(weekLater), avecTrous: false })}`,
+            ),
+            post(
+                `${apiRoot()}/v3/eleves/${account.id}/viescolaire.awp?verbe=get&v=${apiVersion}`,
+                `data=${JSON.stringify({ anneeScolaire: "" })}`,
+            ),
+            post(
+                `${apiRoot()}/v3/${account.accountType === "E" ? "eleves" : "famille"}Documents.awp?archive=&verbe=get&v=${apiVersion}`,
+                "data={}",
+            ),
+        ]);
         setTokenState((old) => token || old);
 
         return {
@@ -3785,6 +3790,17 @@ export default function App({ edpFetch }) {
         abortControllers.current.push(controller);
         try {
             const raw = await fetchUpdatesData(controller);
+            // Tout a echoue (jeton pas encore renouvele au lancement, reseau) :
+            // on reessaie bientot au lieu d'attendre la verification suivante.
+            if (Object.values(raw).every((value) => value === undefined)) {
+                lastUpdatesCheck.current = 0;
+                if (updatesRetries.current < 3) {
+                    updatesRetries.current += 1;
+                    setTimeout(() => checkForUpdatesRef.current(), 3000);
+                }
+                return;
+            }
+            updatesRetries.current = 0;
             const previous = readSnapshot(account.id);
             const next = buildSnapshot(raw, previous);
             const enabledTypes = NOTIFICATION_TYPES
@@ -3848,8 +3864,9 @@ export default function App({ edpFetch }) {
         if (!isLoggedIn) return undefined;
 
         lastUpdatesCheck.current = 0;
-        // Petit delai : laisse passer d'abord les requetes de la page affichee.
-        const firstCheck = setTimeout(() => checkForUpdatesRef.current(), 4000);
+        updatesRetries.current = 0;
+        // Des le lancement (juste le temps que la page s'affiche).
+        const firstCheck = setTimeout(() => checkForUpdatesRef.current(), 800);
         const interval = setInterval(() => {
             if (document.visibilityState === "visible") checkForUpdatesRef.current();
         }, UPDATES_CHECK_INTERVAL_MS);
