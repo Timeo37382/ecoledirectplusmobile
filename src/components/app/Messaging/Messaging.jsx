@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useContext } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, useLocation, Navigate, Link } from "react-router-dom";
 
 import {
@@ -433,10 +434,19 @@ export default function Messaging({ isLoggedIn, activeAccount, fetchMessages, fe
                             )}
                         </WindowHeader>
                         <WindowContent>
-                            {canCompose && !isEditingFolder && (
+                            {/* Ordinateur : en tete de la liste. Telephone / tablette :
+                                bouton flottant (en tete de liste, il disparaissait des
+                                qu'on faisait defiler les messages). */}
+                            {canCompose && !isEditingFolder && !isTabletLayout && (
                                 <button type="button" className="compose-message-button" onClick={() => openComposer()}>
                                     <span aria-hidden="true">✎</span> Nouveau message
                                 </button>
+                            )}
+                            {canCompose && !isEditingFolder && isTabletLayout && selectedMessage === null && composerDraft === null && createPortal(
+                                <button type="button" className="compose-message-fab" onClick={() => openComposer()} aria-label="Nouveau message">
+                                    <span aria-hidden="true">✎</span> Écrire
+                                </button>,
+                                document.body,
                             )}
                             <Inbox selectedMessage={selectedMessage} setSelectedMessage={selectMessageFromInbox} selectedFolder={selectedFolder} fetchMessageMarkAsUnread={fetchMessageMarkAsUnread} />
                         </WindowContent>
