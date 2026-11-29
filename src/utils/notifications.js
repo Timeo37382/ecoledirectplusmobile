@@ -303,7 +303,8 @@ export async function requestNotificationPermission() {
 }
 
 async function showSystemNotification({ title, body, tag, url }) {
-    const options = { body, tag, data: { url }, icon: "/images/EDP-logo-192.png" };
+    // badge : petite icone de la barre d etat Android (silhouette blanche).
+    const options = { body, tag, data: { url }, icon: "/images/EDP-logo-192.png", badge: "/images/EDP-notification-badge.png" };
     // Android n'accepte que les notifications passant par le Service Worker.
     if ("serviceWorker" in navigator) {
         const registration = await navigator.serviceWorker.getRegistration();

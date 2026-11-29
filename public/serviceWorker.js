@@ -110,6 +110,8 @@ self.addEventListener("push", (event) => {
         body: payload.body || "",
         tag: payload.tag,
         icon: "/images/EDP-logo-192.png",
+        // Petite icone de la barre d etat Android (sinon celle de Chrome).
+        badge: "/images/EDP-notification-badge.png",
         data: { url: payload.url || "/" },
     }));
 });
