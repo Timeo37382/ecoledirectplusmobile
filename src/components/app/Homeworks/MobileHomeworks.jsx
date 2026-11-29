@@ -7,7 +7,7 @@ import DetailedTask from "./DetailedTask";
 import DetailedSessionContent from "./DetailedSessionContent";
 import UpcomingAssignments from "./UpcomingAssignments";
 import DateSelector from "./Calendar";
-import { adjacentHomeworkDate, dayProgress, firstUpcomingHomeworkDate } from "./homeworkUi";
+import { adjacentSchoolDate, dayProgress, firstUpcomingHomeworkDate } from "./homeworkUi";
 
 import "./MobileHomeworks.css";
 
@@ -79,7 +79,8 @@ export default function MobileHomeworks() {
         navigate(`#${firstUpcomingHomeworkDate(homeworks, today)};`, { replace: true });
     }, [isValidDate, homeworks, today]);
 
-    // Glisser vers la gauche / droite : jour suivant / precedent qui a des devoirs.
+    // Glisser vers la gauche / droite : jour de classe suivant / precedent
+    // (meme sans devoirs ; week-end saute sauf s'il a des devoirs).
     const [slide, setSlide] = useState("");
     const touchStart = useRef(null);
     const onTouchStart = (event) => {
@@ -95,7 +96,7 @@ export default function MobileHomeworks() {
         const dy = touch.clientY - start.y;
         if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
         const dir = dx < 0 ? 1 : -1;
-        const target = adjacentHomeworkDate(homeworks, selectedDate, dir);
+        const target = adjacentSchoolDate(homeworks, selectedDate, dir);
         if (!target) return;
         setSlide(dir > 0 ? "from-right" : "from-left");
         selectDay(target);

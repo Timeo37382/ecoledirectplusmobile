@@ -49,8 +49,17 @@ export function firstUpcomingHomeworkDate(homeworks, today) {
     return dates.find((date) => date > today) ?? dates.find((date) => date >= today) ?? today;
 }
 
-/** Jour suivant (dir = 1) ou precedent (dir = -1) qui a des devoirs. */
-export function adjacentHomeworkDate(homeworks, date, dir) {
-    const dates = Object.keys(homeworks ?? {}).filter((day) => homeworks[day]?.length).sort();
-    return dir > 0 ? dates.find((day) => day > date) : dates.reverse().find((day) => day < date);
+/**
+ * Jour de classe suivant (dir = 1) ou precedent (dir = -1), avec ou sans
+ * devoirs. Samedi et dimanche sont sautes, sauf s'ils ont des devoirs.
+ */
+export function adjacentSchoolDate(homeworks, date, dir) {
+    const [year, month, day] = date.split("-").map(Number);
+    for (let step = 1; step <= 7; step++) {
+        const next = new Date(year, month - 1, day + dir * step, 12);
+        const iso = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}`;
+        const weekend = next.getDay() === 0 || next.getDay() === 6;
+        if (!weekend || homeworks?.[iso]?.length) return iso;
+    }
+    return undefined;
 }
