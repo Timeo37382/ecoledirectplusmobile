@@ -7,7 +7,7 @@ import "./LoginDisclaimer.css";
 
 // Avertissement montre une seule fois, avant la premiere connexion. Le suffixe
 // de version le remontre a tout le monde quand son contenu change.
-const DISCLAIMER_KEY = "edp-login-disclaimer-seen-v2";
+const DISCLAIMER_KEY = "edp-login-disclaimer-seen-v3";
 
 export function shouldShowLoginDisclaimer() {
     return !localStorage.getItem(DISCLAIMER_KEY);
@@ -57,6 +57,9 @@ export default function LoginDisclaimer({ onClose }) {
                 </li>
                 <li>
                     Si tu as moins de 15 ans, parles-en à tes parents avant d'activer les notifications appli fermée.
+                </li>
+                <li>
+                    <strong>Sans garantie.</strong> EDP Mobile est un projet personnel et gratuit, fourni tel quel. Malgré les précautions prises, aucun service n'est à l'abri d'une panne ou d'une fuite de données : tu l'utilises à tes propres risques, et l'éditeur n'est pas responsable des dommages qui en découleraient, dans les limites prévues par la loi. En cas de fuite, tu serais prévenu. N'utilise pas ton mot de passe EcoleDirecte ailleurs.
                 </li>
             </ul>
             <Button className="login-disclaimer-button" onClick={() => setClosing(true)}>J'ai compris</Button>
