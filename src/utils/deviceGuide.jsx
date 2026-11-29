@@ -74,8 +74,8 @@ export function deviceSteps(brand, browser) {
     switch (brand) {
         case "xiaomi":
             return [
-                <>Ouvre <strong>Paramètres → Applis → Gérer les applis</strong>, puis <strong>{appName}</strong>.</>,
-                <><strong>Démarrage automatique</strong> : active-le. C'est le réglage le plus important.</>,
+                <><strong>Le plus important</strong> : ouvre <strong>Paramètres</strong>, tape <strong>« démarrage »</strong> dans la recherche en haut, ouvre <strong>Démarrage automatique</strong> et active <strong>{browser}</strong>.</>,
+                <>Puis <strong>Paramètres → Applis → Gérer les applis</strong> et ouvre <strong>{appName}</strong>.</>,
                 <><strong>Économiseur de batterie</strong> : choisis <strong>Aucune restriction</strong>.</>,
                 <><strong>Notifications</strong> : autorise-les, y compris la catégorie <strong>Sites</strong>.</>,
                 <>Dans les applis récentes, appuie longtemps sur {browser} et touche le <strong>cadenas</strong>, pour qu'il ne soit pas fermé.</>,
