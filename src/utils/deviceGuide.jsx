@@ -74,7 +74,7 @@ export function deviceSteps(brand, browser) {
     switch (brand) {
         case "xiaomi":
             return [
-                <><strong>Le plus important</strong> : ouvre <strong>Paramètres</strong>, tape <strong>« démarrage »</strong> dans la recherche en haut, ouvre <strong>Démarrage automatique</strong> et active <strong>{browser}</strong>.</>,
+                <><strong>Le plus important</strong> : ouvre <strong>Paramètres</strong>, tape <strong>« démarrage »</strong> dans la recherche en haut, ouvre <strong>Démarrage automatique</strong> et active <strong>EDP</strong> et <strong>{browser}</strong>. Si {browser} n'est pas dans la liste : menu <strong>⋮</strong> en haut → <strong>Afficher les applis système</strong>.</>,
                 <>Puis <strong>Paramètres → Applis → Gérer les applis</strong> et ouvre <strong>{appName}</strong>.</>,
                 <><strong>Économiseur de batterie</strong> : choisis <strong>Aucune restriction</strong>.</>,
                 <><strong>Notifications</strong> : autorise-les, y compris la catégorie <strong>Sites</strong>.</>,
