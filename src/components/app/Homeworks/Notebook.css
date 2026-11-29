@@ -293,8 +293,22 @@
         /* Agrandissement plus doux : les autres jours font deja 85 % de large. */
         width: min(300px, 85%);
     }
+    /* Un peu moins large que le conteneur : une carte aussi large que la
+       zone visible "couvre" l'ecran et le navigateur la laisse alors glisser
+       librement (legerement decentree) au lieu de la recentrer. */
     .notebook-container .notebook-day.selected {
-        width: 100%;
+        width: 100%; /* 100 % du contenu = zone visible moins les 2 x 7 px de marge */
+    }
+    /* Le geste de balayage n'entraine pas la page. */
+    .notebook-container {
+        /* La marge de defilement de 20 px (ordinateur) reduisait la zone
+           d'aimantation sous la largeur de la carte : elle "couvrait" la zone
+           et pouvait rester decentree. 7 px de marge pour centrer aussi le
+           premier et le dernier jour. */
+        scroll-padding-inline: 0;
+        padding-inline: 7px;
+        overscroll-behavior-x: contain;
+        touch-action: pan-x pan-y;
     }
 }
 

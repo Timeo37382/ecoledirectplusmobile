@@ -332,3 +332,16 @@
     flex-basis: 100%;
     justify-content: flex-start;
 }
+
+/* Etiquette "Controle" de la fenetre : meme pastille que dans la liste. */
+.interrogation-popup .interrogation-alert {
+    flex: 0 0 auto;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background-color: rgba(var(--text-color-soft-error-alt), .2);
+    color: rgb(var(--text-color-soft-error-alt));
+    font-size: var(--font-size-12);
+    font-weight: var(--font-weight-extra-bold);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
