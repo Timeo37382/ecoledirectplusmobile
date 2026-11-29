@@ -7,6 +7,25 @@ import Copyleft from "../graphics/Copyleft"
 
 import "./Policy.css";
 
+/*
+ * Mentions legales, politique de confidentialite et conditions d'utilisation
+ * d'EDP Mobile.
+ *
+ * Chaque affirmation doit rester vraie au regard du code. En cas de
+ * changement, mettre a jour ce texte, le disclaimer (Login/LoginDisclaimer.jsx)
+ * et la date de revision ci-dessous :
+ *   - relais : api/proxy.js, api/photo.js (rien d'enregistre) ;
+ *   - limitation des essais : api/_lib/security.js (hachages, 10 a 15 min) ;
+ *   - notifications : api/push.js (chiffrement, effacements, 30 j) ;
+ *   - couleurs : api/prefs.js ;
+ *   - appareil : src/utils/utils.js, src/App.jsx.
+ */
+
+const REVISION_DATE = "29 novembre 2026";
+const PROJECT_URL = "https://github.com/Timeo37382/ecoledirectplusmobile";
+const CONTACT_URL = `${PROJECT_URL}/issues`;
+
+const ExternalLink = ({ href, children }) => <a className="external-link" href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
 
 export default function Policy({ onCloseNavigateURL }) {
     const navigate = useNavigate();
@@ -16,50 +35,89 @@ export default function Policy({ onCloseNavigateURL }) {
     const [firstLeadDeveloppersDisplayedIdx, setFirstLeadDevelopperDisplayedIdx] = useState(Math.floor(Math.random() * 2));
 
     const legalNotice = <ul id="legal-notice">
+        {/* ---------------------------------------------------------------- */}
+        <h3 className="part-header">Mentions légales</h3>
+
+        <h4 className="sub-header">Éditeur</h4>
+        <li className="legal-content">EDP Mobile (ecoledirectplusmobile.vercel.app) est un service gratuit, sans publicité, édité à titre non professionnel par un particulier, développeur indépendant. Conformément à l'article 6, III, 2 de la loi n° 2004-575 du 21 juin 2004 pour la confiance dans l'économie numérique, l'éditeur non professionnel peut ne pas publier son identité ; ses éléments d'identification sont connus de l'hébergeur.</li>
+        <li className="legal-content">Directeur de la publication et contact : via le <ExternalLink href={CONTACT_URL}>dépôt GitHub d'EDP Mobile</ExternalLink> (onglet « Issues »). N'écris jamais ton mot de passe ni d'information personnelle dans un ticket : il est public.</li>
+        <li className="legal-content">EDP Mobile est une version modifiée d'<ExternalLink href="https://github.com/Magic-Fishes/Ecole-Directe-Plus">Ecole Directe Plus</ExternalLink>, logiciel libre créé par le groupe Magic-Fish. <b>EDP Mobile n'est affilié ni à EcoleDirecte, ni à la société Aplim qui l'édite, ni à l'équipe officielle d'Ecole Directe Plus.</b> « EcoleDirecte » est une marque d'Aplim.</li>
+
+        <h4 className="sub-header">Hébergement</h4>
+        <li className="legal-content">Site et serveur : Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, États-Unis (<ExternalLink href="https://vercel.com">vercel.com</ExternalLink>). Les fonctions serveur s'exécutent dans la région de Paris (France).</li>
+        <li className="legal-content">Base de données (notifications et couleurs des matières) : Upstash, Inc., Californie, États-Unis (<ExternalLink href="https://upstash.com">upstash.com</ExternalLink>).</li>
+
+        <hr />
+        {/* ---------------------------------------------------------------- */}
         <h3 className="part-header">Politique de confidentialité</h3>
-        <h4 className="sub-header">Résumé</h4>
+
+        <h4 className="sub-header">En bref</h4>
         <ul>
-            <p className="legal-content"><span id="info-emoji">ℹ️</span> EDP Mobile est une version indépendante d'Ecole Directe Plus. Elle n'est affiliée ni à EcoleDirecte / Aplim, ni à l'équipe officielle d'Ecole Directe Plus. Ce qui suit décrit le fonctionnement réel d'EDP Mobile.</p>
-            <p className="legal-content">🔁 <b>Connexion et consultation.</b> Ton navigateur ne peut pas joindre EcoleDirecte directement : tes identifiants, puis tes données scolaires (notes, devoirs, messages, emploi du temps, vie scolaire, documents, photo), passent par notre serveur, hébergé par Vercel en France (région Paris). Il les relaie à EcoleDirecte sans les enregistrer ni les journaliser. Vercel peut garder des journaux techniques (adresse IP, page demandée, heure), sans le contenu des échanges.</p>
-            <p className="legal-content">📱 <b>Sur ton appareil.</b> Avec « Rester connecté », tes identifiants et ta session sont gardés sur l'appareil, protégés par une clé propre à celui-ci. Les moyennes et statistiques sont calculées sur l'appareil. « Se déconnecter » efface les identifiants enregistrés.</p>
-            <p className="legal-content">🔔 <b>Notifications appli fermée (option).</b> Si tu l'actives, ton identifiant, ton mot de passe, ta session EcoleDirecte et l'adresse de notification de ton appareil sont stockés chiffrés (AES-256) dans une base Upstash reliée à notre serveur. Toutes les 15 minutes, le serveur se connecte à EcoleDirecte pour toi et compare avec la fois précédente ; il ne garde que les numéros des éléments (notes, devoirs, messages…), pas leur contenu. Les notifications passent chiffrées par le service de ton téléphone (Google Firebase ou Apple). Désactiver l'option ou te déconnecter supprime ces données. Si EcoleDirecte refuse la reconnexion, tes identifiants sont effacés aussitôt et l'appareil est oublié au bout de 30 jours.</p>
-            <p className="legal-content">🎨 <b>Couleurs des matières.</b> Si tu les personnalises, elles sont stockées sur notre serveur sous un numéro de compte haché, sans nom ni identifiant en clair.</p>
-            <p className="legal-content">🚫 Aucune publicité, aucune revente, aucun suivi d'audience. EDP Mobile ne donne pas accès à des données que l'élève ne voit pas sur EcoleDirecte.</p>
-            <p className="legal-content">👦 Les utilisateurs sont souvent mineurs : si tu as moins de 15 ans, parles-en à tes parents avant d'activer les notifications appli fermée. Pour faire supprimer tes données, désactive l'option ou déconnecte-toi ; pour toute autre demande, ouvre un ticket sur le <a className="external-link" href="https://github.com/Timeo37382/ecoledirectplusmobile/issues" target="_blank">dépôt GitHub d'EDP Mobile</a>.</p>
+            <p className="legal-content">🔁 Pour te connecter et afficher tes données, l'appli passe par notre serveur, qui relaie à EcoleDirecte <b>sans rien enregistrer</b>.</p>
+            <p className="legal-content">🔔 Seule l'option <b>« Notifications appli fermée »</b> conserve tes identifiants sur le serveur, chiffrés, et seulement tant qu'elle est activée.</p>
+            <p className="legal-content">🚫 Aucun cookie, aucune publicité, aucune mesure d'audience, aucune revente de données.</p>
+            <p className="legal-content">🧮 Les moyennes et statistiques sont calculées sur ton appareil.</p>
         </ul>
-        <hr className="light-hr" />
-        <h4 className="sub-header">Ecole Directe Plus est un service non-affilié utilisant des données fournies par <a href="https://www.ecoledirecte.com" target="_blank">EcoleDirecte</a>, héritant ainsi de leurs mentions légales qui sont présentées ci-dessous :</h4>
-        <li className="legal-content">Les données personnelles sécurisées figurant sur ce site Internet concernent des élèves et les familles, et sont fournies par le logiciel Charlemagne des établissements scolaires au sein desquels ceux-ci sont scolarisés.</li>
-        <li className="legal-content">EcoleDirecte ne collecte aucune donnée personnelle directement sur le site Internet, ni cookie, à l’exception des email et téléphone mobile, utilisés EXCLUSIVEMENT pour la récupération des identifiants.</li>
-        <li className="legal-content">Ces établissements scolaires se sont engagés à apporter tous leurs soins dans la qualité des informations diffusées. Il s’agit toutefois d’indications qui, en aucun cas, ne pourraient faire foi en lieu et place des documents usuels (bulletins de notes, relevés de notes, relevés d’absences et de sanctions).</li>
-        <li className="legal-content">Ces informations ne sont disponibles qu’après saisie d’un mot de passe fourni exclusivement par l’établissement soit au responsable juridique de l’élève s’il est mineur, soit à l’élève lui même s’il est majeur. Le détenteur d’un mot de passe ne peut accéder qu’aux seules informations le concernant lui ou les personnes dont il est responsable juridiquement.</li>
-        <li className="legal-content">Pour optimiser la confidentialité de vos consultations, nous vous conseillons de choisir un mot de passe sécurisé. Le site internet et ses données associées sont hébergés sur des serveurs situés sur le territoire français.</li>
-        <li className="legal-content">La société APLIM, hébergeur du site, s’engage dans tous les cas à ne pas utiliser, louer, vendre, céder ou mettre à disposition d’un tiers à fin d’autres usages le contenu du présent site Internet.</li>
-        <li className="legal-content">Les données présentes sur ce site pourront être divulguées en application d'une loi, d'un règlement ou en vertu d'une décision d'une autorité réglementaire ou judiciaire compétente ou encore, si cela s'avère nécessaire, aux fins de maintenance, par l'éditeur ou l’établissement scolaire.</li>
-        <li className="legal-content">Le responsable du traitement de ces données est l’établissement scolaire qui a procédé à leur saisie. Le responsable de leur sécurisation sur notre plateforme EcoleDirecte en qualité de sous-traitant est : Société Aplim ZA Les Côtes 73190 Saint Jeoire Prieuré, rgpd@aplim.fr.</li>
-        <li className="legal-content">En application des articles 15, 16, 17 et 18 du Règlement du Parlement européen et du Conseil du 27 avril 2016, et de la Loi n° 78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, vous disposez d'un droit d'accès, de rectification, d'effacement des données collectées, et d'un droit de limitation du traitement des données personnelles que vous pouvez exercer auprès du responsable du traitement (à savoir l’établissement scolaire responsable du traitement) qui nous répercutera votre demande à fins d’exécution sur le site EcoleDirecte.</li>
-        <li className="legal-content">En toute hypothèse, il vous est possible d'introduire une réclamation auprès de la Commission Nationale de l'Informatique et des Libertés si vous vous estimez lésé par le traitement de vos données personnelles par l’établissement scolaire.</li>
-        <li className="legal-content">L'activation de l'amélioration de l'accessibilité des personnes déficientes visuelles utilise la police de caractères <a className="external-link" href="https://luciole-vision.com/" target="_blank">Luciole</a>. Cette police de caractères est distribuée gratuitement sous Licence publique <a className="external-link" href="https://creativecommons.org/licenses/by/4.0/legalcode.fr" target="_blank">Creative Commons Attribution 4.0 International</a> : Luciole © Laurent Bourcellier & Jonathan Perez</li>
+
+        <h4 className="sub-header">1. Qui est responsable de quoi ?</h4>
+        <li className="legal-content">Pour les traitements faits par EDP Mobile (relais, notifications, couleurs des matières), le responsable du traitement est l'éditeur d'EDP Mobile, joignable comme indiqué dans les mentions légales.</li>
+        <li className="legal-content">Tes données scolaires elles-mêmes (notes, devoirs, messages, vie scolaire...) appartiennent au système EcoleDirecte. Leur responsable de traitement est ton établissement scolaire, et Aplim est son sous-traitant (contact : rgpd@aplim.fr). EDP Mobile ne fait que les afficher, à ta demande, avec ton propre compte.</li>
+
+        <h4 className="sub-header">2. Données traitées, pourquoi et combien de temps</h4>
+        <li className="legal-content"><b>Connexion et consultation.</b> Ton identifiant, ton mot de passe, ton code de double authentification éventuel, ton jeton de session EcoleDirecte et les données scolaires que tu consultes (y compris ta photo) transitent par notre serveur, qui les transmet à EcoleDirecte et te renvoie la réponse. <i>Pourquoi :</i> ton navigateur ne peut pas joindre EcoleDirecte directement. <i>Base légale :</i> fournir le service que tu demandes. <i>Durée :</i> le temps de la requête ; rien n'est enregistré ni journalisé par notre code.</li>
+        <li className="legal-content"><b>Protection contre les abus.</b> Pour bloquer les essais de mots de passe en série, le serveur compte les tentatives de connexion par adresse IP et par identifiant. Seul un hachage (empreinte non lisible) est stocké, jamais l'IP ni l'identifiant en clair. <i>Base légale :</i> intérêt légitime (sécurité des comptes et du service). <i>Durée :</i> 10 à 15 minutes.</li>
+        <li className="legal-content"><b>Journaux techniques de l'hébergeur.</b> Vercel enregistre automatiquement, pour chaque requête, l'adresse IP, l'adresse demandée (qui peut contenir ton numéro de compte élève), la date et le résultat. <i>Base légale :</i> intérêt légitime (fonctionnement et sécurité). <i>Durée :</i> 1 heure sur l'offre utilisée.</li>
+        <li className="legal-content"><b>Notifications appli fermée (facultatif, désactivé par défaut).</b> Si tu actives l'option, le serveur conserve : ton identifiant, ton mot de passe, ton code de double authentification éventuel, ton jeton de session, ton numéro de compte, l'adresse d'abonnement aux notifications de ton appareil, les types de notifications choisis, et les <b>numéros</b> des notes, devoirs, messages, documents et événements de vie scolaire (pas leur contenu) pour repérer les nouveautés. Toutes ces données sont chiffrées (AES-256-GCM) avant d'être stockées. Toutes les 15 minutes, le serveur se reconnecte à EcoleDirecte pour toi et t'envoie les nouveautés. <i>Base légale :</i> ton consentement, que tu retires à tout moment en désactivant l'option. <i>Durée :</i> jusqu'à ce que tu désactives l'option ou que tu te déconnectes, ce qui efface tout. Si EcoleDirecte refuse la reconnexion (mot de passe changé, double authentification), tes identifiants et ta session sont effacés immédiatement, et le reste au bout de 30 jours.</li>
+        <li className="legal-content"><b>Couleurs des matières (facultatif).</b> Si tu personnalises les couleurs de l'emploi du temps, les noms de matières et leurs couleurs sont stockés sous ton numéro de compte haché, sans nom ni identifiant. Une modification n'est acceptée qu'après vérification auprès d'EcoleDirecte que la session donne bien accès à ce compte. <i>Base légale :</i> fournir le service demandé. <i>Durée :</i> tant que tu les utilises ; suppression sur demande.</li>
+        <li className="legal-content"><b>Sur ton appareil uniquement.</b> L'appli garde dans le stockage du navigateur ta session, tes réglages et, si tu coches « Rester connecté », tes identifiants, chiffrés avec une clé propre à ton appareil. « Se déconnecter » les efface ; « Effacer » dans les paramètres supprime tout. Ces données ne nous sont pas envoyées.</li>
+
+        <h4 className="sub-header">3. Destinataires</h4>
+        <li className="legal-content">Aucune donnée n'est vendue, louée ou partagée à des fins commerciales. Seuls y ont accès, chacun pour son rôle :</li>
+        <li className="legal-content">— EcoleDirecte (Aplim), à qui tes requêtes sont transmises ;</li>
+        <li className="legal-content">— Vercel Inc. (hébergement) et Upstash, Inc. (base de données), en tant que sous-traitants techniques. Upstash ne voit que des données chiffrées ;</li>
+        <li className="legal-content">— le service de notification de ton appareil (Google Firebase Cloud Messaging sur Android, Apple sur iPhone et Mac), qui reçoit l'adresse d'abonnement et le texte des notifications <b>chiffré de bout en bout</b> : il ne peut pas le lire ;</li>
+        <li className="legal-content">— cron-job.org et GitHub Actions déclenchent la vérification périodique ; ils ne reçoivent aucune donnée personnelle.</li>
+
+        <h4 className="sub-header">4. Transferts hors de l'Union européenne</h4>
+        <li className="legal-content">Vercel et Upstash sont des sociétés américaines. Toutes deux déclarent adhérer au cadre de protection des données UE–États-Unis (EU-U.S. Data Privacy Framework) et recourir aux clauses contractuelles types de la Commission européenne. Les services de notification de Google et d'Apple sont régis par leurs propres politiques.</li>
+
+        <h4 className="sub-header">5. Sécurité</h4>
+        <li className="legal-content">Échanges chiffrés (HTTPS) ; identifiants et sessions chiffrés au repos sur le serveur (AES-256-GCM), avec une clé conservée à part de la base ; limitation des tentatives de connexion ; serveur réservé à l'appli ; aucune journalisation de contenu par notre code ; contenu relayé isolé du site (protection contre l'injection de code) ; code source public et vérifiable. Aucun système n'est infaillible : n'utilise pas pour EcoleDirecte un mot de passe que tu utilises ailleurs.</li>
+
+        <h4 className="sub-header">6. Mineurs</h4>
+        <li className="legal-content">EDP Mobile est surtout utilisé par des élèves, souvent mineurs. Si tu as moins de 15 ans, l'activation des notifications appli fermée, qui repose sur ton consentement, nécessite aussi l'accord d'un de tes parents (article 45 de la loi Informatique et Libertés). Parles-en avec eux avant de l'activer.</li>
+
+        <h4 className="sub-header">7. Tes droits</h4>
+        <li className="legal-content">Tu disposes d'un droit d'accès, de rectification, d'effacement, de limitation, d'opposition et de portabilité sur tes données, et du droit de retirer ton consentement à tout moment.</li>
+        <li className="legal-content">Le plus simple et le plus rapide : <b>désactive « Notifications appli fermée » ou déconnecte-toi</b>, ce qui efface immédiatement tes données du serveur. Pour toute autre demande (par exemple supprimer tes couleurs de matières), contacte l'éditeur comme indiqué dans les mentions légales, sans écrire d'information personnelle dans un ticket public.</li>
+        <li className="legal-content">Pour les données gérées par EcoleDirecte, adresse-toi à ton établissement scolaire. Tu peux aussi introduire une réclamation auprès de la <ExternalLink href="https://www.cnil.fr/fr/plaintes">CNIL</ExternalLink>.</li>
+
+        <h4 className="sub-header">8. Cookies</h4>
+        <li className="legal-content">EDP Mobile n'utilise aucun cookie ni traceur. Le stockage local du navigateur sert uniquement au fonctionnement de l'appli (session, réglages), ce qui ne nécessite pas de consentement.</li>
+
         <hr />
-        <h3 className="part-header" >Conditions d'utilisations</h3>
-        <h4 className="sub-header">1. Général</h4>
-        <li className="legal-content">Les noms et pronoms "Ecole Directe Plus", "EDP", "service", "Nous", "Notre/Nos" renvoient au service Ecole Directe Plus (non-affilié) proposé par le groupuscule Magic-Fish. L'accès et l'utilisation du service Ecole Directe Plus est l'objet de ces présentes conditions d'utilisations. En accédant ou utilisant n'importe quelle partie de l'application, vous déclarez avoir lu, compris, et accepté ces présentes mentions légales.</li>
-        <h4 className="sub-header">2. Description du site et du service</h4>
-        <li className="legal-content">Ecole Directe Plus a pour objectif d'offrir à ses utilisateurs un cadre agréable à la consultation des données scolaires. Ecole Directe Plus se réserve le droit, à sa seule discrétion et à n'importe quel moment, de mettre à jour, modifier, suspendre, apporter des améliorations ou interrompre tout aspect du service, temporairement ou définitivement.</li>
-        <h4 className="sub-header">3. Usages acceptables du service</h4>
-        <li className="legal-content">Vous êtes responsable de votre usage du service, et des manipulations faite avec votre compte. Notre objectif est de fournir un service agréable, utile, et sécurisé pour tous les utilisateurs. Pour parvenir à cet objectif, nous condamnons tout comportement malveillant pouvant être offensant envers d'autres utilisateurs ou envers l'équipe d'EDP. Par ailleurs, bien que nous ayons pour objectif d'offrir à nos utilisateurs un service toujours plus complet et fiable, l'usage d'Ecole Directe Plus ne se substitue en aucun cas entièrement à celui d'EcoleDirecte, notamment en ce qui concerne des fonctionnalités avancées telles que les QCM, les visio-conférences, la vie de la classe, et toute autre fonctionnalité encore indisponible sur EDP. Il est ainsi déconseillé de faire usage exclusivement d'Ecole Directe Plus.</li>
-        <h4 className="sub-header">4. Connexion</h4>
-        <li className="legal-content">En vous connectant à Ecole Directe Plus avec votre compte EcoleDirecte, vous donnez au site EDP (localement, seulement chez le client) l'accès aux données concernant votre compte via l'API d'EcoleDirecte. Pour garantir la confidentialité de vos informations, nous NE partageons PAS vos données personnelles à des fins commerciales. Elles ne sont stockées sur notre serveur que dans les cas décrits dans la politique de confidentialité ci-dessus (notifications appli fermée, couleurs des matières). En outre, vous êtes le seul responsable de l'usage qu'il est fait de vos données.</li>
-        <h4 className="sub-header">5. Retour utilisateur</h4>
-        <li className="legal-content">La page de retour permet aux utilisateurs de signaler des dysfonctionnements, faire des suggestions, partager un retour d'expérience ou un avis général. Cette page nous permet d'améliorer notre service, le bénéficiaire étant l'utilisateur final. En soumettant le formulaire de retour, vous acceptez de partager une partie de vos informations avec Ecole Directe Plus.</li>
-        <h4 className="sub-header">6. Liens, sites et services tiers</h4>
-        <li className="legal-content">Le service peut contenir des liens vers des sites Web tiers, des services, ou d'autres événements ou activités qui ne sont ni détenus ni contrôlés par Ecole Directe Plus. Nous n'approuvons ni n'assumons aucune responsabilité pour ces sites, informations, matériaux, ou services tiers. Si vous accédez à un site Web, un service ou un contenu tiers d'Ecole Directe Plus, vous comprenez que ces conditions générales et notre politique de confidentialité ne s'appliquent pas à votre utilisation de ces sites. Vous reconnaissez et acceptez expressément qu'Ecole Directe Plus ne sera pas responsable, directement ou indirectement, de tout dommage ou perte résultant de votre utilisation de tout site Web, service ou contenu tiers.</li>
-        <h4 className="sub-header">7. Résiliation</h4>
-        <li className="legal-content">Ecole Directe Plus peut résilier votre accès et votre utilisation du service à tout moment, pour quelque raison que ce soit, et à ce moment-là, vous n'aurez plus le droit d'utiliser le service. Attention, même si vous n'avez plus accès à EDP, cela ne signifie pas que votre accès à EcoleDirecte ait été résilié, les deux sites étant des entitées indépendantes.</li>
+        {/* ---------------------------------------------------------------- */}
+        <h3 className="part-header">Conditions d'utilisation</h3>
+        <h4 className="sub-header">1. Objet</h4>
+        <li className="legal-content">EDP Mobile est une interface alternative, gratuite et indépendante, pour consulter ton compte EcoleDirecte. Utiliser EDP Mobile, c'est accepter ces conditions et la politique de confidentialité ci-dessus.</li>
+        <h4 className="sub-header">2. Ton compte EcoleDirecte</h4>
+        <li className="legal-content">Tu te connectes avec tes propres identifiants EcoleDirecte, qui restent sous ta responsabilité. EDP Mobile ne crée aucun compte et ne donne accès qu'aux données que tu vois déjà sur EcoleDirecte. EcoleDirecte peut à tout moment modifier son fonctionnement ou limiter l'accès depuis des services tiers : EDP Mobile peut alors cesser de fonctionner, sans que ton compte EcoleDirecte soit affecté.</li>
+        <h4 className="sub-header">3. Usages interdits</h4>
+        <li className="legal-content">Il est interdit d'utiliser EDP Mobile ou son serveur pour accéder à un compte qui n'est pas le tien ou celui d'un enfant dont tu es responsable, pour essayer des mots de passe, pour contourner les limites du service, l'automatiser de façon abusive ou tenter d'y trouver ou exploiter des failles. Si tu découvres une faille, signale-la sans la divulguer publiquement (voir SECURITY.md sur le dépôt).</li>
+        <h4 className="sub-header">4. Disponibilité et responsabilité</h4>
+        <li className="legal-content">Le service est fourni « tel quel », sans garantie de disponibilité, d'exactitude ni d'absence d'erreur. Les informations affichées (notes, moyennes calculées, emploi du temps...) ne remplacent pas les documents officiels de ton établissement. Les notifications peuvent arriver en retard ou ne pas arriver. Il est déconseillé d'utiliser exclusivement EDP Mobile : certaines fonctions d'EcoleDirecte n'y sont pas disponibles. L'éditeur peut modifier, suspendre ou arrêter le service à tout moment.</li>
+        <h4 className="sub-header">5. Retours</h4>
+        <li className="legal-content">L'envoi de retours depuis l'appli est désactivé pour le moment. Pour signaler un problème ou proposer une idée, utilise le <ExternalLink href={CONTACT_URL}>dépôt GitHub</ExternalLink>.</li>
+        <h4 className="sub-header">6. Liens et services tiers</h4>
+        <li className="legal-content">EDP Mobile contient des liens vers des sites tiers (EcoleDirecte, GitHub...) dont il n'est pas responsable ; leurs propres conditions s'appliquent.</li>
+        <h4 className="sub-header">7. Modifications et droit applicable</h4>
+        <li className="legal-content">Ces conditions et la politique de confidentialité peuvent évoluer ; la date de révision figure en bas de page, et l'avertissement de première connexion est remontré en cas de changement important. Elles sont régies par le droit français.</li>
+
         <hr />
+        {/* ---------------------------------------------------------------- */}
         <h3 className="part-header">Crédits</h3>
-        <li className="legal-content">Ecole Directe Plus est l'initiative du groupuscule Magic-Fish :<br /><br />
-            Développeurs principaux :<br />
+        <li className="legal-content">EDP Mobile est basé sur Ecole Directe Plus, l'initiative du groupuscule Magic-Fish :<br /><br />
+            Développeurs principaux d'Ecole Directe Plus :<br />
             - {leadDeveloppers[firstLeadDeveloppersDisplayedIdx]}<br />
             - {leadDeveloppers[leadDeveloppers.length - firstLeadDeveloppersDisplayedIdx - 1]}<br /><br />
 
@@ -78,25 +136,26 @@ export default function Policy({ onCloseNavigateURL }) {
             - <a href="https://github.com/M6a5x98">M6a5x98 </a><br />
             - <a href="https://github.com/mTxBeN">mTxBeN </a><br />
             <br />
-            APIs et services tiers :<br />
-            - EcoleDirecte<br />
-            - ImgBB<br />
-            - Discord Webhooks<br /><br />
+            Services utilisés par EDP Mobile :<br />
+            - EcoleDirecte (données scolaires)<br />
+            - Vercel (hébergement)<br />
+            - Upstash (base de données)<br />
+            - Services de notification Google et Apple<br /><br />
 
-            Dépendances :<br />
-            - React<br />
-            - React Router<br />
+            Dépendances principales :<br />
+            - React, React Router<br />
+            - Vite<br />
             - Floating UI<br />
+            - DOMPurify<br />
             - CryptoJS<br />
+            - date-fns<br />
+            - web-push<br />
             - UUID<br />
             - Body Scroll Lock<br />
-            - React Content Loader<br /><br />
+            - React Content Loader<br />
+            - JsBarcode, qrcode-generator<br /><br />
 
-            Testeurs de pré-lancement :<br />
-            - Thon Humide<br />
-            - Jackp0t<br /><br />
-
-            Remerciements spéciaux :<br />
+            Remerciements spéciaux (Ecole Directe Plus) :<br />
             - Thon Humide<br />
             - Jackp0t<br />
             - Nickro_01290<br />
@@ -104,18 +163,17 @@ export default function Policy({ onCloseNavigateURL }) {
             - EcoleDirecte Neptunium<br />
             - <b>Internet</b><br />
         </li>
-        <li className="legal-content">Curieux et motivé ? Rejoignez nous et participez au développement d'Ecole Directe Plus à travers le <a className="external-link" href="https://github.com/Magic-Fishes/Ecole-Directe-Plus" target="blank">dépôt Github</a>.</li>
-        <li className="legal-content">Rencontrez la communauté d'Ecole Directe Plus en rejoignant le <a className="external-link" href="https://discord.gg/AKAqXfTgvE" target="blank">serveur Discord</a>.</li>
+        <li className="legal-content">L'option d'accessibilité pour les personnes déficientes visuelles utilise la police <ExternalLink href="https://luciole-vision.com/">Luciole</ExternalLink>, distribuée sous licence <ExternalLink href="https://creativecommons.org/licenses/by/4.0/legalcode.fr">Creative Commons Attribution 4.0 International</ExternalLink> : Luciole © Laurent Bourcellier & Jonathan Perez.</li>
+        <li className="legal-content">Code source d'EDP Mobile : <ExternalLink href={PROJECT_URL}>dépôt GitHub</ExternalLink>. Projet d'origine : <ExternalLink href="https://github.com/Magic-Fishes/Ecole-Directe-Plus">Ecole Directe Plus</ExternalLink>.</li>
         <hr />
-        <h3 className="part-header">License (MIT)</h3>
-        <li className="legal-content">Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-            The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-            The Software is provided “as is”, without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose and noninfringement. In no event shall the authors or copyright holders X be liable for any claim, damages or other liability, whether in an action of contract, tort or otherwise, arising from, out of or in connection with the software or the use or other dealings in the Software.</li>
-        <li className="legal-content" style={{ listStyle: "none", marginBlock: "20px 2px" }}>Dernière révision le 29 novembre 2026</li>
-        <li className="legal-content" style={{ listStyle: "none", marginBlock: "2px 20px" }}>Contacter EDP Mobile : <a href="https://github.com/Timeo37382/ecoledirectplusmobile/issues" target="_blank" style={{ color: "rgb(var(--text-color-alt))" }} >dépôt GitHub</a></li>
-        <li id="copyleft-container">Copyleft <Copyleft id="copyleft" alt="Copyleft" width="13" height="13" /> {new Date().getFullYear()} Ecole Directe Plus</li>
+        <h3 className="part-header">Licence (MIT)</h3>
+        <li className="legal-content">Copyright (c) 2024 Magic-Fish<br /><br />
+            Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:<br /><br />
+            The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.<br /><br />
+            THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</li>
+        <li className="legal-content" style={{ listStyle: "none", marginBlock: "20px 2px" }}>Dernière révision le {REVISION_DATE}</li>
+        <li className="legal-content" style={{ listStyle: "none", marginBlock: "2px 20px" }}>Contacter EDP Mobile : <a href={CONTACT_URL} target="_blank" rel="noopener noreferrer" style={{ color: "rgb(var(--text-color-alt))" }}>dépôt GitHub</a></li>
+        <li id="copyleft-container">Copyleft <Copyleft id="copyleft" alt="Copyleft" width="13" height="13" /> {new Date().getFullYear()} EDP Mobile, d'après Ecole Directe Plus</li>
     </ul>
 
 

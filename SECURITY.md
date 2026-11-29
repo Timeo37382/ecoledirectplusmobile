@@ -1,11 +1,28 @@
-# Security Policy
+# Politique de sécurité — EDP Mobile
 
-## Supported Versions
+EDP Mobile est une version indépendante d'Ecole Directe Plus. Ce dépôt n'est
+pas maintenu par l'équipe officielle d'Ecole Directe Plus : les failles d'EDP
+Mobile se signalent ici, pas à cette équipe.
 
-Security vulnerabilities will be addressed for the last major version of the project, older versions are not supported.
+## Versions suivies
 
-Bug fixes and features will only be fixed and added into the most recent major version.
+Seule la version en ligne (branche `main`, déployée sur
+ecoledirectplusmobile.vercel.app) reçoit des correctifs.
 
-## Reporting a Vulnerability
+## Signaler une faille
 
-If you find a vulnerability, please contact <contact@ecole-directe.plus> or send a feedback through the feedback page of EDP, do not disclose the vulnerability on the public issue tracker.
+**Ne publie pas la faille dans un ticket public.**
+
+Utilise le signalement privé de GitHub : onglet **Security** du dépôt →
+**Report a vulnerability**. Décris le problème, les étapes pour le reproduire
+et son impact, sans y joindre d'identifiants ni de données d'élèves.
+
+N'essaie pas d'accéder au compte EcoleDirecte de quelqu'un d'autre pour
+démontrer une faille : un compte de test ou le tien suffit.
+
+## Données concernées
+
+Ce que le serveur traite et conserve est décrit dans la politique de
+confidentialité de l'appli (Paramètres → Mentions légales) et dans
+`DEPLOIEMENT.md`. Les tests de sécurité du serveur se lancent avec
+`npm test`.
