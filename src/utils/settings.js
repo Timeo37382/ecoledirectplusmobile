@@ -73,7 +73,7 @@ export function decodeSettings(encodedSettings, initSettingsCallback) {
         decodedSetting[i].value = undefined
     }
 
-    console.log(JSON.parse(JSON.stringify(decodedSetting)))
+    // Suppression du log de debug (exposait la structure des paramètres en console).
 
     for (const i in encodedBool) {
         decodedSetting[boolOrder[i]].value = encodedBool[i] === "1"
