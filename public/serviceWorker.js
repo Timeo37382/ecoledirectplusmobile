@@ -81,7 +81,9 @@ self.addEventListener("fetch", (event) => {
 // sur la bonne page (notes, devoirs, messagerie, emploi du temps).
 self.addEventListener("notificationclick", (event) => {
     event.notification.close();
-    const targetUrl = new URL(event.notification.data?.url ?? "/", self.location.origin).href;
+    // Uniquement une page de l'appli : jamais un autre site.
+    const requested = new URL(event.notification.data?.url ?? "/", self.location.origin);
+    const targetUrl = requested.origin === self.location.origin ? requested.href : new URL("/", self.location.origin).href;
     event.waitUntil((async () => {
         const windows = await clients.matchAll({ type: "window", includeUncontrolled: true });
         const appWindow = windows.find((client) => new URL(client.url).origin === self.location.origin);

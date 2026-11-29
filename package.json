@@ -29,7 +29,8 @@
     "host": "vite --host",
     "build": "vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "test": "node --test \"tests/**/*.test.js\""
   },
   "eslintConfig": {
     "extends": [

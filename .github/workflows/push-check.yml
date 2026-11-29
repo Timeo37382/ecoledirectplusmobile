@@ -16,6 +16,11 @@ jobs:
     timeout-minutes: 3
     steps:
       - name: Appeler le serveur
+        # Secret du depot PUSH_CHECK_SECRET = variable Vercel du meme nom
+        # (si elle n'est pas definie sur Vercel, l'en-tete est ignore).
+        env:
+          PUSH_CHECK_SECRET: ${{ secrets.PUSH_CHECK_SECRET }}
         run: |
           curl --fail-with-body --silent --show-error --max-time 90 \
+            -H "x-edp-cron: ${PUSH_CHECK_SECRET}" \
             "https://ecoledirectplusmobile.vercel.app/edp-push?action=check"

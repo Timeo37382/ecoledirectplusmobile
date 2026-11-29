@@ -14,7 +14,24 @@
  * en-tetes d'authentification, NI les URLs. Ne pas ajouter de log ici.
  */
 
+import {
+    clientIp,
+    isAllowedEdpPath,
+    isForeignOrigin,
+    isRateLimited,
+    loginIdentifier,
+    redisCommand,
+    redisConfig,
+    setRelayedContentHeaders,
+} from "./_lib/security.js";
+
 const ED_ORIGIN = "https://api.ecoledirecte.com";
+
+// Limites des tentatives de connexion (fenetres fixes). Une connexion normale
+// en fait une ou deux ; ces seuils ne genent qu'un essai automatise de mots de
+// passe. Par IP : genereux, car tout un etablissement peut partager une IP.
+const LOGIN_LIMIT_PER_IP = { limit: 40, windowS: 10 * 60 };
+const LOGIN_LIMIT_PER_ACCOUNT = { limit: 10, windowS: 15 * 60 };
 
 const SPOOFED_HEADERS = {
     "Origin": "https://www.ecoledirecte.com",
@@ -100,6 +117,7 @@ async function sendUpstreamResponse(upstream, res) {
         }
     }
     res.setHeader("Cache-Control", "no-store");
+    setRelayedContentHeaders(res);
     res.status(upstream.status);
     // arrayBuffer() couvre aussi le binaire (telechargement de fichiers).
     res.send(Buffer.from(await upstream.arrayBuffer()));
@@ -131,11 +149,29 @@ export default async function handler(req, res) {
     const edpPath = query.get("edpPath") ?? "";
     query.delete("edpPath");
 
+    res.setHeader("Cache-Control", "no-store");
+    setRelayedContentHeaders(res);
+
+    // Reserve a l'appli : un autre site ne peut pas s'en servir depuis le
+    // navigateur de ses visiteurs.
+    if (isForeignOrigin(req)) {
+        return res.status(403).json({ code: 403, message: "Origine non autorisée." });
+    }
+    // Uniquement l'API v3 d'EcoleDirecte : pas un relais ouvert.
+    if (!isAllowedEdpPath(edpPath)) {
+        return res.status(400).json({ code: 400, message: "Chemin non autorisé." });
+    }
+    if (!["GET", "POST", "HEAD"].includes(req.method)) {
+        res.setHeader("Allow", "GET, POST, HEAD");
+        return res.status(405).json({ code: 405, message: "Méthode non autorisée." });
+    }
+
     const search = query.toString();
     const upstreamUrl = `${ED_ORIGIN}/${edpPath}${search ? `?${search}` : ""}`;
+    if (new URL(upstreamUrl).origin !== ED_ORIGIN) {
+        return res.status(400).json({ code: 400, message: "Chemin non autorisé." });
+    }
     const isLoginRoute = edpPath === "v3/login.awp";
-
-    res.setHeader("Cache-Control", "no-store");
 
     try {
         // Le front court-circuite deja cet appel en mode proxy, mais on repond
@@ -146,6 +182,16 @@ export default async function handler(req, res) {
 
         if (isLoginRoute && req.method === "POST") {
             const body = await readRawBody(req);
+
+            // Anti force brute : par IP et par identifiant (hache).
+            const rl = redisConfig();
+            const identifier = loginIdentifier(body);
+            const tooMany = await isRateLimited(redisCommand, rl, "login-ip", clientIp(req), LOGIN_LIMIT_PER_IP.limit, LOGIN_LIMIT_PER_IP.windowS)
+                || (identifier && await isRateLimited(redisCommand, rl, "login-id", identifier, LOGIN_LIMIT_PER_ACCOUNT.limit, LOGIN_LIMIT_PER_ACCOUNT.windowS));
+            if (tooMany) {
+                res.setHeader("Retry-After", "600");
+                return res.status(429).json({ code: 429, message: "Trop de tentatives de connexion. Réessaie dans quelques minutes." });
+            }
 
             // Identite mobile : pas d'aller-retour GTK.
             if (isMobileIdentity(req)) {

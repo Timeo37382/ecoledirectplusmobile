@@ -25,6 +25,12 @@
 
 import { createHash } from "node:crypto";
 
+import { clientIp, isForeignOrigin, isRateLimited, safeErrorCode } from "./_lib/security.js";
+
+// Lecture sans session : on freine le balayage des numeros de compte.
+const READ_LIMIT_PER_IP = { limit: 120, windowS: 10 * 60 };
+const WRITE_LIMIT_PER_IP = { limit: 60, windowS: 10 * 60 };
+
 const ED_ORIGIN = "https://api.ecoledirecte.com";
 const ED_API_VERSION = "4.69.1";
 const SPOOFED_HEADERS = {
@@ -122,6 +128,10 @@ async function verifyOwnership(accountId, token, token2fa) {
 export default async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store");
 
+    if (isForeignOrigin(req)) {
+        return res.status(403).json({ code: 403, message: "Origine non autorisée." });
+    }
+
     const config = redisConfig();
     if (!config) {
         return res.status(503).json({ code: 503, message: "Synchronisation non configurée sur ce serveur." });
@@ -134,6 +144,11 @@ export default async function handler(req, res) {
     const key = storageKey(config, accountId);
 
     try {
+        const limit = req.method === "POST" ? WRITE_LIMIT_PER_IP : READ_LIMIT_PER_IP;
+        if (await isRateLimited(redis, config, `prefs-${req.method === "POST" ? "w" : "r"}`, clientIp(req), limit.limit, limit.windowS)) {
+            return res.status(429).json({ code: 429, message: "Trop de requêtes. Réessaie plus tard." });
+        }
+
         if (req.method === "GET") {
             const stored = await redis(config, ["GET", key]);
             const data = stored ? JSON.parse(stored) : { colors: {}, updatedAt: 0 };
@@ -166,7 +181,7 @@ export default async function handler(req, res) {
         return res.status(405).json({ code: 405, message: "Méthode non autorisée." });
     } catch (error) {
         // Seul le type d'erreur est journalise, jamais la requete.
-        console.error("Erreur prefs:", error?.message ?? "Unknown");
+        console.error("Erreur prefs:", safeErrorCode(error));
         return res.status(502).json({ code: 502, message: "Erreur du serveur de synchronisation." });
     }
 }

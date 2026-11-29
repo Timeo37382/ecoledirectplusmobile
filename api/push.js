@@ -10,7 +10,15 @@
  *   GET  /edp-push?action=check         verification de tous les abonnes (appelee par GitHub Actions)
  *   POST /edp-push?action=test-self     { endpoint }  notification de test a cet appareil seulement
  *   POST /edp-push?action=broadcast-test   notification de test a tous les abonnes
- *        (reserve a l'administrateur : en-tete x-edp-admin = PUSH_ENCRYPTION_KEY)
+ *   GET  /edp-push?action=status        etat des abonnements (sans donnee personnelle)
+ *        (reserves a l'administrateur : en-tete x-edp-admin = PUSH_ADMIN_KEY,
+ *        un secret DISTINCT de la cle de chiffrement ; sans PUSH_ADMIN_KEY,
+ *        ces deux actions sont desactivees)
+ *
+ * Verification periodique : si PUSH_CHECK_SECRET est defini, action=check
+ * exige l'en-tete x-edp-cron = PUSH_CHECK_SECRET (cron-job.org et GitHub
+ * Actions l'envoient). Sans cette variable, l'action reste ouverte (limitee a
+ * une verification toutes les 8 min).
  *
  * Fonctionnement : pour chaque abonne, le serveur se connecte a EcoleDirecte
  * (jeton reutilise tant qu'il est valide), recupere notes, cahier de texte,
@@ -25,13 +33,20 @@
  * - la cle Redis est un hachage de l'adresse d'abonnement ;
  * - rien n'est journalise (ni identifiant, ni contenu).
  *
+ * - quand EcoleDirecte refuse la reconnexion (mot de passe change, double
+ *   authentification), identifiants et jetons sont effaces du serveur : il
+ *   faut reactiver l'option. Un abonnement en pause est supprime apres 30 j.
+ *
  * Variables d'environnement : VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY,
- * PUSH_ENCRYPTION_KEY (32 octets en base64), et la base Upstash deja
- * utilisee par /edp-prefs.
+ * PUSH_ENCRYPTION_KEY (32 octets en base64), PUSH_ADMIN_KEY et
+ * PUSH_CHECK_SECRET (facultatifs), et la base Upstash deja utilisee par
+ * /edp-prefs.
  */
 
-import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import webpush from "web-push";
+
+import { clientIp, isForeignOrigin, isRateLimited, safeErrorCode, secretMatches } from "./_lib/security.js";
 
 import { buildSnapshot, diffSnapshots } from "../src/utils/notifications.js";
 
@@ -50,6 +65,13 @@ const CHECK_LOCK_KEY = "edp:push:check-lock";
 // meme si quelqu'un appelle l'adresse en boucle.
 const CHECK_MIN_INTERVAL_S = 8 * 60;
 const MAX_SEPARATE_PUSHES = 3;
+// Abonnement en pause (reconnexion refusee) : supprime apres ce delai.
+const PAUSED_RETENTION_MS = 30 * 86_400_000;
+// L'abonnement fait une vraie connexion EcoleDirecte : on limite les essais.
+const SUBSCRIBE_LIMIT_PER_IP = { limit: 10, windowS: 10 * 60 };
+const SUBSCRIBE_LIMIT_PER_ACCOUNT = { limit: 5, windowS: 15 * 60 };
+const MAX_CREDENTIAL_LENGTH = 256;
+const MAX_ACCOUNT_INDEX = 50;
 const VALID_TYPES = ["grade", "course", "message", "homework", "schoollife", "document"];
 // Types qui existaient avant knownTypes : un abonne plus ancien les connait.
 const LEGACY_TYPES = ["grade", "course", "message", "homework"];
@@ -282,13 +304,35 @@ async function pushEvents(record, events) {
 
 /* ---------- Verification d'un abonne ---------- */
 
+/** Ne garde que de quoi prevenir l'appareil : aucun identifiant, jeton ni instantane. */
+export function pausedRecord(record) {
+    return {
+        subscription: record.subscription,
+        accountIndex: record.accountIndex ?? 0,
+        types: record.types,
+        knownTypes: record.knownTypes,
+        status: "needs-login",
+        createdAt: record.createdAt,
+        lastCheck: record.lastCheck,
+        pausedAt: Date.now(),
+    };
+}
+
 async function checkSubscriber(config, key, redisKey) {
     const record = await readRecord(config, key, redisKey);
     if (!record) {
         await redis(config, ["SREM", SUBSCRIBERS_SET, redisKey]);
         return "removed";
     }
-    if (record.status === "needs-login") return "skipped";
+    if (record.status === "needs-login") {
+        // Rien a verifier sans identifiants ; au bout de 30 j, on oublie l'appareil.
+        if (Date.now() - (record.pausedAt ?? 0) > PAUSED_RETENTION_MS) {
+            await redis(config, ["DEL", redisKey]);
+            await redis(config, ["SREM", SUBSCRIBERS_SET, redisKey]);
+            return "expired";
+        }
+        return "skipped";
+    }
 
     const session = { token: record.token, token2fa: record.token2fa };
     let raw;
@@ -301,8 +345,9 @@ async function checkSubscriber(config, key, redisKey) {
         if (result.error) {
             if (result.error === "a2f" || result.error === "credentials") {
                 // Une seule notification, puis plus rien jusqu'a la reactivation.
-                record.status = "needs-login";
-                await writeRecord(config, key, redisKey, record);
+                // Identifiants devenus inutilisables : on les efface du serveur
+                // (la reactivation en renvoie de nouveaux).
+                await writeRecord(config, key, redisKey, pausedRecord(record));
                 await push(record.subscription, {
                     title: "Notifications EDP en pause",
                     body: "Reconnecte-toi à EDP puis réactive les notifications dans les paramètres.",
@@ -349,17 +394,38 @@ async function readBody(req) {
     return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
 }
 
+/**
+ * Administrateur : secret dedie PUSH_ADMIN_KEY, jamais la cle de chiffrement
+ * (la faire circuler dans des en-tetes l'exposerait a l'historique du
+ * terminal, aux outils de test, etc.).
+ */
+function isAdmin(req) {
+    return secretMatches(req.headers["x-edp-admin"], process.env.PUSH_ADMIN_KEY);
+}
+
+function validCredential(value) {
+    return typeof value === "string" && value.length > 0 && value.length <= MAX_CREDENTIAL_LENGTH;
+}
+
+function optionalCredential(value) {
+    return value === undefined || value === null || value === "" || validCredential(value);
+}
+
+export function validEndpoint(endpoint) {
+    return typeof endpoint === "string" && /^https:\/\//.test(endpoint) && endpoint.length < 1000;
+}
+
 function sanitizeTypes(types) {
     return Array.isArray(types) ? VALID_TYPES.filter((type) => types.includes(type)) : VALID_TYPES;
 }
 
 function validSubscription(subscription) {
     return subscription
-        && typeof subscription.endpoint === "string"
-        && /^https:\/\//.test(subscription.endpoint)
-        && subscription.endpoint.length < 1000
+        && validEndpoint(subscription.endpoint)
         && typeof subscription.keys?.p256dh === "string"
-        && typeof subscription.keys?.auth === "string";
+        && subscription.keys.p256dh.length < 200
+        && typeof subscription.keys?.auth === "string"
+        && subscription.keys.auth.length < 100;
 }
 
 export default async function handler(req, res) {
@@ -381,6 +447,10 @@ export default async function handler(req, res) {
 
     try {
         if (action === "check") {
+            const checkSecret = process.env.PUSH_CHECK_SECRET;
+            if (checkSecret && !secretMatches(req.headers["x-edp-cron"], checkSecret)) {
+                return res.status(403).json({ code: 403, message: "Accès refusé." });
+            }
             // Verrou : une verification a la fois, et pas plus d'une toutes les 8 min.
             const locked = await redis(config, ["SET", CHECK_LOCK_KEY, String(Date.now()), "NX", "EX", String(CHECK_MIN_INTERVAL_S)]);
             if (locked !== "OK") {
@@ -393,7 +463,7 @@ export default async function handler(req, res) {
                 try {
                     outcome = await checkSubscriber(config, key, redisKey);
                 } catch (error) {
-                    outcome = `error-${error?.message ?? "unknown"}`;
+                    outcome = `error-${safeErrorCode(error)}`;
                 }
                 results[outcome] = (results[outcome] ?? 0) + 1;
             }
@@ -403,9 +473,7 @@ export default async function handler(req, res) {
 
         // Etat des abonnements (administrateur, lecture seule, rien n'est envoye).
         if (action === "status") {
-            const given = createHash("sha256").update(String(req.headers["x-edp-admin"] ?? "")).digest();
-            const expected = createHash("sha256").update(process.env.PUSH_ENCRYPTION_KEY ?? "").digest();
-            if (!req.headers["x-edp-admin"] || !timingSafeEqual(given, expected)) {
+            if (!isAdmin(req)) {
                 return res.status(403).json({ code: 403, message: "Accès refusé." });
             }
             const keys = (await redis(config, ["SMEMBERS", SUBSCRIBERS_SET])) ?? [];
@@ -421,7 +489,7 @@ export default async function handler(req, res) {
                         hasSnapshot: !!record.snapshot,
                     } : { missing: true });
                 } catch (error) {
-                    devices.push({ error: error?.message ?? "unknown" });
+                    devices.push({ error: safeErrorCode(error) });
                 }
             }
             const lockTtl = await redis(config, ["TTL", CHECK_LOCK_KEY]);
@@ -433,10 +501,7 @@ export default async function handler(req, res) {
             return res.status(405).json({ code: 405, message: "Méthode non autorisée." });
         }
         if (action === "broadcast-test") {
-            // Compare des hachages de meme longueur, en temps constant.
-            const given = createHash("sha256").update(String(req.headers["x-edp-admin"] ?? "")).digest();
-            const expected = createHash("sha256").update(process.env.PUSH_ENCRYPTION_KEY ?? "").digest();
-            if (!req.headers["x-edp-admin"] || !timingSafeEqual(given, expected)) {
+            if (!isAdmin(req)) {
                 return res.status(403).json({ code: 403, message: "Accès refusé." });
             }
             // ?provider=fcm.googleapis.com : n'envoyer qu'aux abonnements de ce service.
@@ -469,11 +534,16 @@ export default async function handler(req, res) {
                         outcome = alive ? "sent" : "gone";
                     }
                 } catch (error) {
-                    outcome = `error-${error?.message ?? "unknown"}`;
+                    outcome = `error-${safeErrorCode(error)}`;
                 }
                 results[outcome] = (results[outcome] ?? 0) + 1;
             }
             return res.status(200).json({ code: 200, subscribers: keys.length, results, devices });
+        }
+
+        // Actions de l'appli : uniquement depuis l'appli elle-meme.
+        if (isForeignOrigin(req)) {
+            return res.status(403).json({ code: 403, message: "Origine non autorisée." });
         }
 
         const body = await readBody(req);
@@ -481,8 +551,16 @@ export default async function handler(req, res) {
         if (action === "subscribe") {
             const { subscription, username, password, cn, cv } = body ?? {};
             const accountId = String(body?.accountId ?? "");
-            if (!validSubscription(subscription) || !username || !password || !/^\d{1,12}$/.test(accountId)) {
+            if (!validSubscription(subscription) || !validCredential(username) || !validCredential(password)
+                || !optionalCredential(cn) || !optionalCredential(cv) || !/^\d{1,12}$/.test(accountId)) {
                 return res.status(400).json({ code: 400, message: "Demande incomplète." });
+            }
+            // L'abonnement teste un mot de passe aupres d'EcoleDirecte : on
+            // empeche de s'en servir pour essayer des mots de passe en serie.
+            const tooMany = await isRateLimited(redis, config, "push-sub-ip", clientIp(req), SUBSCRIBE_LIMIT_PER_IP.limit, SUBSCRIBE_LIMIT_PER_IP.windowS)
+                || await isRateLimited(redis, config, "push-sub-id", username.trim().toLowerCase(), SUBSCRIBE_LIMIT_PER_ACCOUNT.limit, SUBSCRIBE_LIMIT_PER_ACCOUNT.windowS);
+            if (tooMany) {
+                return res.status(429).json({ code: 429, message: "Trop de tentatives. Réessaie dans quelques minutes." });
             }
             // Verifie les identifiants et que le compte demande leur appartient.
             const result = await login({ username, password, cn, cv });
@@ -504,7 +582,7 @@ export default async function handler(req, res) {
                 cv: cv ?? "",
                 accountId,
                 familyId: familyIdFor(result.accounts, accountId),
-                accountIndex: Number.isInteger(body.accountIndex) ? body.accountIndex : 0,
+                accountIndex: Number.isInteger(body.accountIndex) && body.accountIndex >= 0 && body.accountIndex <= MAX_ACCOUNT_INDEX ? body.accountIndex : 0,
                 types: sanitizeTypes(body.types),
                 knownTypes: [...VALID_TYPES],
                 token: result.token,
@@ -532,7 +610,7 @@ export default async function handler(req, res) {
             // L'adresse d'abonnement est secrete : la connaitre suffit a
             // prouver qu'on est l'appareil abonne. Une demande / 20 s.
             const endpoint = String(body?.endpoint ?? "");
-            if (!/^https:\/\//.test(endpoint) || endpoint.length >= 1000) {
+            if (!validEndpoint(endpoint)) {
                 return res.status(400).json({ code: 400, message: "Demande incomplète." });
             }
             const redisKey = subscriberKey(endpoint);
@@ -560,7 +638,7 @@ export default async function handler(req, res) {
 
         if (action === "update" || action === "unsubscribe") {
             const endpoint = body?.endpoint;
-            if (typeof endpoint !== "string" || !endpoint) {
+            if (!validEndpoint(endpoint)) {
                 return res.status(400).json({ code: 400, message: "Abonnement manquant." });
             }
             const redisKey = subscriberKey(endpoint);
@@ -580,7 +658,7 @@ export default async function handler(req, res) {
         return res.status(400).json({ code: 400, message: "Action inconnue." });
     } catch (error) {
         // Seul le type d'erreur est journalise, jamais la requete.
-        console.error("Erreur push:", error?.message ?? "Unknown");
+        console.error("Erreur push:", safeErrorCode(error));
         return res.status(502).json({ code: 502, message: "Erreur du serveur de notifications." });
     }
 }

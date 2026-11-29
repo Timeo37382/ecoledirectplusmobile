@@ -2,7 +2,9 @@ import CryptoJS from 'crypto-js';
 import { v5 as uuidv5 } from "uuid";
 import sha256 from 'js-sha256';
 
-const key = "THIS_IS_A_PLACEHOLDER_FOR_YOUR_OWN_SECURITY" // Replace this key with a string of your choice
+// Ancienne cle commune, gardee uniquement pour relire les valeurs deja
+// enregistrees (voir encrypt/decrypt plus bas).
+const key = "THIS_IS_A_PLACEHOLDER_FOR_YOUR_OWN_SECURITY"
 const UUID_NAMESPACE = "7bbc8dba-be5b-4ff2-b516-713692d5f601";
 
 export function areOccurenciesEqual(obj1, obj2) {
@@ -45,18 +47,72 @@ export function capitalizeFirstLetter(string) {
     return string.charAt(0).toUpperCase() + string.slice(1);
 }
 
+/*
+ * Chiffrement des donnees de session gardees sur l'appareil.
+ *
+ * L'ancienne cle (`key` ci-dessus) est la meme pour tout le monde et visible
+ * dans le depot public : elle ne protegeait rien. Chaque appareil a maintenant
+ * sa propre cle aleatoire de 256 bits. Une valeur copiee hors de l'appareil
+ * (capture d'ecran des outils de dev, journal, fichier isole...) n'est donc
+ * plus lisible sans cette cle.
+ *
+ * Limite assumee : la cle est dans le meme stockage que les donnees. Quelqu'un
+ * qui a tout le stockage de l'appli a aussi la cle.
+ *
+ * Les valeurs ecrites avec l'ancienne cle restent lisibles ; elles sont
+ * reecrites avec la nouvelle a la connexion suivante.
+ */
+const DEVICE_KEY_STORAGE = "edp-device-key";
+const DEVICE_CIPHER_PREFIX = "edp2:";
+let deviceKeyCache = null;
+
+function deviceKey() {
+    if (deviceKeyCache) return deviceKeyCache;
+    let stored = null;
+    try {
+        stored = localStorage.getItem(DEVICE_KEY_STORAGE);
+    } catch {
+        // stockage indisponible
+    }
+    if (!stored || !/^[0-9a-f]{64}$/.test(stored)) {
+        const bytes = new Uint8Array(32);
+        crypto.getRandomValues(bytes);
+        stored = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+        try {
+            localStorage.setItem(DEVICE_KEY_STORAGE, stored);
+        } catch {
+            // la cle reste en memoire pour cette session
+        }
+    }
+    deviceKeyCache = stored;
+    return stored;
+}
+
+/** Pour les tests : oublie la cle gardee en memoire. */
+export function resetDeviceKeyCache() {
+    deviceKeyCache = null;
+}
+
 export function encrypt(chain) {
     if (!chain) {
         return chain
     }
-    return CryptoJS.AES.encrypt(chain, key).toString()
+    return DEVICE_CIPHER_PREFIX + CryptoJS.AES.encrypt(chain, deviceKey()).toString()
 }
 
+/** Renvoie le texte dechiffre, ou null si la valeur est illisible. */
 export function decrypt(chain) {
     if (!chain) {
         return chain
     }
-    return CryptoJS.AES.decrypt(chain, key).toString(CryptoJS.enc.Utf8)
+    try {
+        const text = chain.startsWith(DEVICE_CIPHER_PREFIX)
+            ? CryptoJS.AES.decrypt(chain.slice(DEVICE_CIPHER_PREFIX.length), deviceKey()).toString(CryptoJS.enc.Utf8)
+            : CryptoJS.AES.decrypt(chain, key).toString(CryptoJS.enc.Utf8);
+        return text || null;
+    } catch {
+        return null;
+    }
 }
 
 export function decodeBase64(string) {

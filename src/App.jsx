@@ -2653,9 +2653,7 @@ export default function App({ edpFetch }) {
                     // we've added the specialFolderType to the function to handle the special folders (to handle different data path for special folders and special folderId)
                     oldSortedMessages.push(sortMessages(response.data, specialFolderType));
                     // if in oldSortedMessages there is multiple times the same message, we remove the duplicates
-                    console.log(oldSortedMessages)
                     oldSortedMessages = oldSortedMessages.flat().filter((item, index, self) => self.findIndex((item2) => item2.id === item.id) === index);
-                    console.log(oldSortedMessages)
                     if (specialFolderType === "sent") {
                         // set the folderId back to -1 to than handle the special folders
                         folderId = -1;
@@ -3112,7 +3110,6 @@ export default function App({ edpFetch }) {
                 });
                 updatedMessages.sort((a, b) => new Date(b.date) - new Date(a.date));
                 changeUserData("sortedMessages", updatedMessages);
-                console.log(updatedMessages);
                 console.log("Message archivé avec succès");
                 return true;
             }
@@ -3148,7 +3145,6 @@ export default function App({ edpFetch }) {
                 // re-sort the messages by date
                 updatedMessages.sort((a, b) => new Date(b.date) - new Date(a.date));
                 changeUserData("sortedMessages", updatedMessages);
-                console.log(updatedMessages);
                 console.log("Message désarchivé avec succès");
                 return true;
             }
@@ -3184,7 +3180,6 @@ export default function App({ edpFetch }) {
                 });
                 updatedMessages.sort((a, b) => new Date(b.date) - new Date(a.date));
                 changeUserData("sortedMessages", updatedMessages);
-                console.log(updatedMessages);
                 console.log("Message déplacé avec succès");
                 return true;
             }
@@ -3223,7 +3218,6 @@ export default function App({ edpFetch }) {
                 const oldSortedMessages = useUserData("sortedMessages").get();
                 const updatedMessages = oldSortedMessages.filter(message => message.id !== id);
                 changeUserData("sortedMessages", updatedMessages);
-                console.log(updatedMessages);
                 console.log("Message supprimé avec succès");
                 return true;
             }

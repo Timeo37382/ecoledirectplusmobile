@@ -5,6 +5,7 @@ import BottomSheet from "../generic/PopUps/BottomSheet";
 import LoginForm from "./LoginForm";
 import { decrypt, encrypt } from "../../utils/utils";
 import { readReloginToken } from "../../App";
+import { unsubscribePushOnLogout } from "../../utils/push";
 import "./LoginBottomSheet.css";
 import Button from "../generic/UserInputs/Button";
 
@@ -33,7 +34,7 @@ export default function LoginBottomSheet({ keepLoggedIn, setKeepLoggedIn, A2FInf
             <BottomSheet heading="Reconnexion" className="login-bottom-sheet" resizingBreakpointsProps={[0, 50, 75, 95]} firstResizingBreakpoint={2} onClose={handleClose} {...props} >
                 <p className="explanation">Ta session a expiré, reconnecte-toi.</p>
                 <LoginForm keepLoggedIn={keepLoggedIn} setKeepLoggedIn={setKeepLoggedIn} A2FInfo={A2FInfo} setRequireA2F={setRequireA2F} bufferUserIds={bufferUserIds} fetchLogin={fetchLogin} logout={logout} loginFromOldAuthInfo={loginFromOldAuthInfo} disabledKeepLoggedInCheckBox={firstFrameKeepLoggedIn} />
-                <div id="login-bs-logout" onClick={logout} role="button" tabIndex={0}>Se déconnecter</div>
+                <div id="login-bs-logout" onClick={() => { unsubscribePushOnLogout(); logout(); }} role="button" tabIndex={0}>Se déconnecter</div>
             </BottomSheet>
         )
     }

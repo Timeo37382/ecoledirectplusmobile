@@ -274,6 +274,14 @@ ${getBrowser()} ; ${getOS()} ; <inconnu> (Complété automatiquement. Modifiable
         if (detectInvalidFeedBackContent()) {
             return 0;
         }
+        // Sans adresse de reception configuree (cas d'EDP Mobile sur Vercel), on
+        // n'envoie RIEN : surtout pas la capture d'ecran a l'hebergeur d'images
+        // public, alors que le retour lui-meme n'arriverait nulle part.
+        if (!/^https:\/\//.test(String(carpeConviviale ?? ""))) {
+            setErrorMessage("L'envoi de retours n'est pas disponible dans EDP Mobile pour le moment. Tu peux ouvrir un ticket sur le dépôt GitHub du projet.");
+            setSubmitButtonText("Échec de l'envoi");
+            return 0;
+        }
         setSubmitButtonText("Envoi...");
         const data = (attachedFile ? await imageToURL(attachedFile) : null);
 

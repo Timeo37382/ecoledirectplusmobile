@@ -42,6 +42,16 @@
     ],
     "headers": [
         {
+            "source": "/(.*)",
+            "headers": [
+                { "key": "X-Content-Type-Options", "value": "nosniff" },
+                { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+                { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+                { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+                { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains" }
+            ]
+        },
+        {
             "source": "/edp-api/(.*)",
             "headers": [
                 { "key": "Cache-Control", "value": "no-store" }
@@ -49,6 +59,12 @@
         },
         {
             "source": "/edp-prefs",
+            "headers": [
+                { "key": "Cache-Control", "value": "no-store" }
+            ]
+        },
+        {
+            "source": "/edp-push",
             "headers": [
                 { "key": "Cache-Control", "value": "no-store" }
             ]

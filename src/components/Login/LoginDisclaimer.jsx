@@ -5,14 +5,25 @@ import Button from "../generic/UserInputs/Button";
 
 import "./LoginDisclaimer.css";
 
-// Avertissement montre une seule fois, au premier lancement, avant la
-// premiere connexion.
-const DISCLAIMER_KEY = "edp-login-disclaimer-seen";
+// Avertissement montre une seule fois, avant la premiere connexion. Le suffixe
+// de version le remontre a tout le monde quand son contenu change.
+const DISCLAIMER_KEY = "edp-login-disclaimer-seen-v2";
 
 export function shouldShowLoginDisclaimer() {
     return !localStorage.getItem(DISCLAIMER_KEY);
 }
 
+/*
+ * Chaque phrase doit rester vraie au regard du code :
+ *   - connexion : api/proxy.js (relai, rien d'enregistre, region cdg1 = Paris) ;
+ *   - appareil : src/utils/utils.js (cle propre a l'appareil), sauvegarde
+ *     Android desactivee (AndroidManifest.xml) ;
+ *   - notifications : api/push.js (identifiants + jeton chiffres, numeros des
+ *     elements seulement, effacement a la desactivation ou a la deconnexion,
+ *     identifiants effaces si EcoleDirecte refuse la reconnexion, appareil
+ *     oublie apres 30 j de pause) ;
+ *   - couleurs : api/prefs.js (numero de compte hache).
+ */
 export default function LoginDisclaimer({ onClose }) {
     const [closing, setClosing] = useState(false);
 
@@ -31,13 +42,22 @@ export default function LoginDisclaimer({ onClose }) {
                     <strong>Projet indépendant.</strong> Cette appli n'est affiliée ni à Aplim, l'éditeur d'EcoleDirecte, ni à l'équipe officielle d'Ecole Directe Plus.
                 </li>
                 <li>
-                    <strong>Tes identifiants passent par notre serveur</strong>, qui les transmet à EcoleDirecte pour te connecter. Les échanges sont chiffrés (HTTPS) et le serveur ne les enregistre pas.
+                    <strong>Connexion :</strong> tes identifiants passent par notre serveur (hébergé par Vercel, en France), qui les transmet à EcoleDirecte sans les enregistrer. Tes notes, messages et devoirs passent par ce même relais, sans y être conservés.
                 </li>
                 <li>
-                    <strong>Pour que tu restes connecté</strong>, ils sont gardés chiffrés sur ton téléphone.
+                    <strong>Sur ton téléphone :</strong> si tu restes connecté, tes identifiants y sont gardés, protégés par une clé propre à l'appareil. Dans l'appli Android, ils sont exclus des sauvegardes du téléphone. « Se déconnecter » les efface.
                 </li>
                 <li>
-                    <strong>Notifications appli fermée</strong> (option dans les paramètres) : tes identifiants sont alors stockés chiffrés sur notre serveur. Désactiver l'option les supprime.
+                    <strong>Notifications appli fermée</strong> (option à activer dans les paramètres) : tes identifiants et ta session sont alors stockés chiffrés sur notre serveur (base Upstash), pour vérifier tes nouveautés toutes les 15 min. Le serveur ne garde que les numéros des notes, devoirs et messages, pas leur contenu. Le texte des notifications passe chiffré par le service de ton téléphone (Google ou Apple).
+                </li>
+                <li>
+                    <strong>Désactiver l'option ou te déconnecter efface tout du serveur.</strong> Si EcoleDirecte refuse la reconnexion (mot de passe changé…), tes identifiants sont effacés aussitôt.
+                </li>
+                <li>
+                    <strong>Couleurs des matières :</strong> si tu les personnalises, elles sont synchronisées sur notre serveur avec ton numéro de compte haché, sans ton nom.
+                </li>
+                <li>
+                    Si tu as moins de 15 ans, parles-en à tes parents avant d'activer les notifications appli fermée.
                 </li>
             </ul>
             <Button className="login-disclaimer-button" onClick={() => setClosing(true)}>J'ai compris</Button>

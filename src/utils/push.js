@@ -84,14 +84,27 @@ export async function subscribePush({ credentials, account, accountIndex, types 
     }
 }
 
-export async function unsubscribePush() {
-    const subscription = await getPushSubscription();
+/**
+ * Supprime l'abonnement du serveur (identifiants compris), PUIS de l'appareil.
+ * Si le serveur ne repond pas, l'abonnement local est garde : l'option reste
+ * "activee" et l'eleve peut reessayer, au lieu de croire ses identifiants
+ * effaces alors qu'ils sont encore sur le serveur.
+ */
+export async function unsubscribePush({ getSubscription = getPushSubscription, send = post } = {}) {
+    const subscription = await getSubscription();
     if (!subscription) return;
-    try {
-        await post("unsubscribe", { endpoint: subscription.endpoint });
-    } finally {
-        await subscription.unsubscribe().catch(() => {});
-    }
+    await send("unsubscribe", { endpoint: subscription.endpoint });
+    await subscription.unsubscribe().catch(() => {});
+}
+
+/**
+ * Deconnexion volontaire : l'appareil ne doit plus recevoir les nouveautes de
+ * ce compte (appareil prete ou partage), et le serveur doit oublier les
+ * identifiants. Ne bloque jamais la deconnexion.
+ */
+export function unsubscribePushOnLogout() {
+    if (!pushSupported()) return Promise.resolve();
+    return unsubscribePush().catch(() => {});
 }
 
 export async function updatePushTypes(types) {

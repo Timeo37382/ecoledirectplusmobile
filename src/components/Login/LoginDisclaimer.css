@@ -2,6 +2,10 @@
 
 .login-disclaimer #pop-up-background {
     max-width: min(92vw, 480px);
+    /* Texte long sur petit ecran : la fenetre defile, le bouton reste joignable. */
+    max-height: 92dvh !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
     padding: 24px 22px 20px;
 }
 

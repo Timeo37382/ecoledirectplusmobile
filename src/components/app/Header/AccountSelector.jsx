@@ -1,6 +1,7 @@
 
 import { useState, useEffect, useRef, useContext } from "react";
 import { pictureUrl } from "../../../utils/api";
+import { unsubscribePushOnLogout } from "../../../utils/push";
 import { framePhoto } from "../../../utils/photoFraming";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -180,7 +181,7 @@ export default function AccountSelector({ accountsList, activeAccount, setActive
                             <DisplayThemeController selected={settings.get("displayTheme")} onChange={(newValue) => settings.set("displayTheme", newValue)} fieldsetName="display-theme-shortcut" />
                         </div>
                         <div className="logout">
-                            <button id="logout-button" onClick={logout}><span>Se déconnecter</span><LogoutIcon className="logout-icon" /></button>
+                            <button id="logout-button" onClick={() => { unsubscribePushOnLogout(); logout(); }}><span>Se déconnecter</span><LogoutIcon className="logout-icon" /></button>
                         </div>
                     </div>
                 </div>

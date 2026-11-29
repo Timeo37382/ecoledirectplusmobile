@@ -25,7 +25,6 @@ window.__EDP_APP__ = {
 		const { http } = window.__TAURI__;
 
 		const currentUrl = init instanceof Request ? init.url : init.toString();
-		console.log("calling", currentUrl);
 
 		if (!currentUrl.includes("api.ecoledirecte.com")) {
 			return window.__FETCH__(init, options);
