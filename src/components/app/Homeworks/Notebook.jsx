@@ -11,7 +11,7 @@ import { applyZoom, getZoomedBoudingClientRect } from "../../../utils/zoom";
 import DetailedTask from "./DetailedTask";
 import DetailedSessionContent from "./DetailedSessionContent";
 import { canScroll } from "../../../utils/DOM";
-import { dayProgress } from "./homeworkUi";
+import { dayProgress, firstUpcomingHomeworkDate } from "./homeworkUi";
 
 import "./Notebook.css";
 export default function Notebook({ hideDateController = false }) {
@@ -98,6 +98,7 @@ export default function Notebook({ hideDateController = false }) {
     // defilement "aimante" les cartes. Mesurer pendant l'agrandissement
     // decentrait la carte : on centre une fois la transition finie.
     const centerTimer = useRef(null);
+    const startChecked = useRef(false);
     function centerOnPhone(element) {
         const container = notebookContainerRef.current;
         if (!container) return;
@@ -146,6 +147,15 @@ export default function Notebook({ hideDateController = false }) {
         if (["#patch-notes", "#policy", "#feedback"].includes(location.hash)) {
             return;
         }
+        // En arrivant avec une date deja passee (ancienne adresse) : jour a
+        // venir le plus proche qui a des devoirs.
+        if (homeworks && !startChecked.current) {
+            startChecked.current = true;
+            if (validDateFormat(selectedDate) && selectedDate < getISODate(new Date())) {
+                navigateToDate(firstUpcomingHomeworkDate(homeworks, getISODate(new Date())));
+                return;
+            }
+        }
         if (validDateFormat(selectedDate)) {
             const element = anchorElement.current;
             if (element !== null) {
@@ -154,8 +164,9 @@ export default function Notebook({ hideDateController = false }) {
             }
         } else {
             if (homeworks) {
-                // navigateToDate(getISODate(new Date()));
-                navigateToDate(nearestHomeworkDate(1, getISODate(new Date())))
+                // Jour a venir le plus proche qui a des devoirs.
+                startChecked.current = true;
+                navigateToDate(firstUpcomingHomeworkDate(homeworks, getISODate(new Date())))
             }
         }
     }, [location, homeworks, anchorElement.current]);

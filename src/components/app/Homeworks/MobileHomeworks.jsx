@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { AppContext } from "../../../App";
@@ -7,7 +7,7 @@ import DetailedTask from "./DetailedTask";
 import DetailedSessionContent from "./DetailedSessionContent";
 import UpcomingAssignments from "./UpcomingAssignments";
 import DateSelector from "./Calendar";
-import { dayProgress } from "./homeworkUi";
+import { adjacentHomeworkDate, dayProgress, firstUpcomingHomeworkDate } from "./homeworkUi";
 
 import "./MobileHomeworks.css";
 
@@ -66,12 +66,40 @@ export default function MobileHomeworks() {
         return days;
     }, [today, homeworks, selectedDate, isValidDate]);
 
-    // Adresse sans date : premier jour a venir qui a des devoirs.
+    // En arrivant (adresse sans date, ou date deja passee) : le jour a venir
+    // le plus proche qui a des devoirs. Ensuite, l'eleve choisit librement.
+    const startChecked = useRef(false);
     useEffect(() => {
-        if (isValidDate || !homeworks) return;
-        const next = Object.keys(homeworks).filter((date) => date >= today && homeworks[date].length).sort()[0];
-        navigate(`#${next ?? today};`, { replace: true });
+        if (!homeworks) return;
+        if (isValidDate && (startChecked.current || selectedDate >= today)) {
+            startChecked.current = true;
+            return;
+        }
+        startChecked.current = true;
+        navigate(`#${firstUpcomingHomeworkDate(homeworks, today)};`, { replace: true });
     }, [isValidDate, homeworks, today]);
+
+    // Glisser vers la gauche / droite : jour suivant / precedent qui a des devoirs.
+    const [slide, setSlide] = useState("");
+    const touchStart = useRef(null);
+    const onTouchStart = (event) => {
+        const touch = event.touches[0];
+        touchStart.current = { x: touch.clientX, y: touch.clientY };
+    };
+    const onTouchEnd = (event) => {
+        const start = touchStart.current;
+        touchStart.current = null;
+        if (!start || !isValidDate) return;
+        const touch = event.changedTouches[0];
+        const dx = touch.clientX - start.x;
+        const dy = touch.clientY - start.y;
+        if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        const dir = dx < 0 ? 1 : -1;
+        const target = adjacentHomeworkDate(homeworks, selectedDate, dir);
+        if (!target) return;
+        setSlide(dir > 0 ? "from-right" : "from-left");
+        selectDay(target);
+    };
 
     // Contenu detaille du jour choisi.
     useEffect(() => {
@@ -90,7 +118,9 @@ export default function MobileHomeworks() {
         chip?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
     }, [selectedDate, stripDays.length]);
 
-    const selectDay = (iso) => navigate(`#${iso};`, { replace: true });
+    function selectDay(iso) {
+        navigate(`#${iso};`, { replace: true });
+    }
 
     const dayItems = isValidDate ? homeworks?.[selectedDate] : undefined;
     const tasks = (dayItems ?? []).filter((item) => item.type === "task");
@@ -133,7 +163,7 @@ export default function MobileHomeworks() {
             </div>
 
             {/* Jour choisi */}
-            <section className="mhw-card mhw-daycard" key={selectedDate}>
+            <section className={`mhw-card mhw-daycard ${slide}`} key={selectedDate} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onAnimationEnd={() => setSlide("")}>
                 <div className="mhw-day-header">
                     <div className="mhw-day-title">
                         {relative && <span className="mhw-day-relative">{relative}</span>}

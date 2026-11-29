@@ -31,3 +31,18 @@ export function dayProgress(items = []) {
     return { done: tasks.filter((task) => task.isDone).length, total: tasks.length };
 }
 
+
+/**
+ * Jour a afficher en arrivant : le plus proche dans le futur qui a des
+ * devoirs (sinon aujourd'hui s'il en a, sinon aujourd'hui).
+ */
+export function firstUpcomingHomeworkDate(homeworks, today) {
+    const dates = Object.keys(homeworks ?? {}).filter((date) => homeworks[date]?.length).sort();
+    return dates.find((date) => date > today) ?? dates.find((date) => date >= today) ?? today;
+}
+
+/** Jour suivant (dir = 1) ou precedent (dir = -1) qui a des devoirs. */
+export function adjacentHomeworkDate(homeworks, date, dir) {
+    const dates = Object.keys(homeworks ?? {}).filter((day) => homeworks[day]?.length).sort();
+    return dir > 0 ? dates.find((day) => day > date) : dates.reverse().find((day) => day < date);
+}
