@@ -482,9 +482,9 @@ export default function Root({ currentEDPVersion, token, accountsList, fakeLogin
             {popUp === "newEDPVersion" && <PatchNotes currentEDPVersion={currentEDPVersion} onClose={() => { setIsNewEDPVersion(false); localStorage.setItem("EDPVersion", currentEDPVersion); }} />}
             {showWhatsNew && popUp === false && <WhatsNew onClose={() => { setShowWhatsNew(false); localStorage.setItem("EDPMobileWhatsNew", WHATS_NEW_VERSION); }} />}
             {proxyError && <ProxyErrorNotification />}
-            {/* Telephone, avant connexion : proposer le raccourci sur l'ecran
-                d'accueil. Attend que les autres pop-ups soient fermees. */}
-            {["/", "/login"].includes(location.pathname) && <InstallAppPopUp blocked={popUp !== false && popUp !== undefined && popUp !== null} />}
+            {/* Telephone et ordinateur, sur toutes les pages : proposer
+                d'installer l'app. Attend que les autres pop-ups soient fermees. */}
+            <InstallAppPopUp blocked={(popUp !== false && popUp !== undefined && popUp !== null) || showWhatsNew} />
             <Outlet />
             {requireA2F && <A2FLogin fetchA2F={fetchA2F} onClose={() => setRequireA2F(false)} />}
         </>

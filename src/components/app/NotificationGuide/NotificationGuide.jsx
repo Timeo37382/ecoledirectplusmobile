@@ -60,8 +60,22 @@ export default function NotificationGuide() {
     useEffect(() => {
         const isPhone = window.matchMedia("(max-width: 869px) and (pointer: coarse)").matches;
         if (!isPhone || isSnoozed()) return undefined;
-        const timer = setTimeout(() => setIsVisible(true), SHOW_DELAY_MS);
-        return () => clearTimeout(timer);
+        let timer = null;
+        // La pop-up d'installation passe d'abord (sur iPhone, installer est
+        // de toute facon necessaire pour les notifications).
+        const schedule = () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                if (window.__edpInstallPopUpActive || isSnoozed()) return;
+                setIsVisible(true);
+            }, SHOW_DELAY_MS);
+        };
+        schedule();
+        window.addEventListener("edp-install-popup-closed", schedule);
+        return () => {
+            clearTimeout(timer);
+            window.removeEventListener("edp-install-popup-closed", schedule);
+        };
     }, []);
 
     // Ouverture depuis les parametres.

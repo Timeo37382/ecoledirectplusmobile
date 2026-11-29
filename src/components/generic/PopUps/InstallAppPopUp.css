@@ -234,6 +234,17 @@
     50% { translate: -50% 5px; }
 }
 
+/* Ordinateur : carte centree, un peu plus large. */
+.install-popup-backdrop.desktop {
+    align-items: center;
+    padding: 24px;
+}
+
+.install-popup.desktop {
+    max-width: 480px;
+    padding: 24px 22px 18px;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .install-popup-backdrop,
     .install-popup-backdrop * {

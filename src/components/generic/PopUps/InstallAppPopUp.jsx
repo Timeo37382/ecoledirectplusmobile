@@ -4,33 +4,46 @@ import { shouldShowLoginDisclaimer } from "../../Login/LoginDisclaimer";
 import "./InstallAppPopUp.css";
 
 /**
- * Pop-up "Ajouter EDP a l'ecran d'accueil", sur telephone, avant connexion.
+ * Pop-up "Installer EDP", sur telephone et sur ordinateur, sur toutes les
+ * pages (avant : seulement / et /login, donc presque jamais vue avec la
+ * connexion automatique).
  *
  * Aucune installation : c'est le raccourci "application web" du navigateur
- * (icone, plein ecran, sans barre d'adresse).
- * - Android (Chrome, Edge, Samsung...) : bouton qui ouvre directement la
- *   fenetre d'ajout du navigateur.
+ * (icone, fenetre a part, sans barre d'adresse).
+ * - Navigateurs Chromium (Chrome, Edge, Samsung, Brave, Opera), telephone ou
+ *   PC : bouton qui ouvre la fenetre d'installation du navigateur. On attend
+ *   l'evenement "beforeinstallprompt" : sans lui, l'app est deja installee
+ *   (ou pas installable) et on n'affiche rien.
  * - iPhone / iPad : Safari ne permet pas de le declencher, on montre les 3
  *   etapes du menu Partager.
- * - Autres navigateurs Android : etapes via le menu.
+ * - Safari sur Mac (17+) : Fichier > Ajouter au Dock.
+ * - Autres navigateurs Android (Firefox...) : etapes via le menu.
+ * - Firefox ordinateur : ne sait pas installer, rien.
  *
- * Jamais affichee : sur ordinateur, si l'app est deja ouverte depuis l'ecran
- * d'accueil, dans l'APK, ou si l'utilisateur l'a fermee recemment.
+ * Jamais affichee : si l'app est deja ouverte en mode application, dans
+ * l'APK, ou si l'utilisateur l'a fermee recemment.
  */
 
 const STORAGE_KEY = "edp-install-popup";
-const SNOOZE_DAYS = 14; // "Plus tard" : on repropose apres deux semaines
+const SNOOZE_DAYS = 3; // "Plus tard" : on repropose apres trois jours
 const SHOW_DELAY_MS = 1200; // laisse la page apparaitre avant la pop-up
 
-// En dev uniquement : ?install-platform=ios-safari | ios-other | android pour
-// tester chaque variante sans le telephone correspondant. Lu au chargement du
-// module : la page d'accueil reecrit l'adresse (#home) avant l'affichage.
+// En dev uniquement : ?install-platform=ios-safari | ios-other | android |
+// android-chromium | desktop-chromium | desktop-safari pour tester chaque
+// variante. Lu au chargement du module : la page d'accueil reecrit l'adresse.
 const FORCED_PLATFORM = import.meta.env.DEV
     ? new URLSearchParams(window.location.search).get("install-platform")
     : null;
+const PLATFORMS = ["ios-safari", "ios-other", "android", "android-chromium", "desktop-chromium", "desktop-safari"];
+
+function isChromium() {
+    const brands = navigator.userAgentData?.brands;
+    if (Array.isArray(brands) && brands.some((brand) => /chromium/i.test(brand.brand))) return true;
+    return /chrome|chromium|crios|edg\/|samsungbrowser|opr\//i.test(navigator.userAgent) && !/firefox|fxios/i.test(navigator.userAgent);
+}
 
 function detectPlatform() {
-    if (["ios-safari", "ios-other", "android"].includes(FORCED_PLATFORM)) return FORCED_PLATFORM;
+    if (PLATFORMS.includes(FORCED_PLATFORM)) return FORCED_PLATFORM;
     const ua = navigator.userAgent;
     // iPadOS se presente comme un Mac : on le reconnait a l'ecran tactile.
     const isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -39,10 +52,17 @@ function detectPlatform() {
         return isSafari ? "ios-safari" : "ios-other";
     }
     if (/android/i.test(ua)) {
-        return "android";
+        return isChromium() ? "android-chromium" : "android";
     }
+    if (isChromium()) return "desktop-chromium";
+    const safariVersion = parseInt(ua.match(/version\/(\d+)/i)?.[1] ?? "0", 10);
+    if (/macintosh/i.test(ua) && /safari/i.test(ua) && safariVersion >= 17) return "desktop-safari";
     return "other";
 }
+
+// Ces navigateurs ont un vrai bouton d'installation : on ne montre la pop-up
+// que lorsqu'ils le proposent.
+const NEEDS_PROMPT = ["android-chromium", "desktop-chromium"];
 
 function isAlreadyInstalled() {
     return Boolean(
@@ -94,7 +114,6 @@ function MenuDotsIcon() {
 
 export default function InstallAppPopUp({ blocked = false }) {
     const [platform] = useState(detectPlatform);
-    const [isPhone, setIsPhone] = useState(() => window.matchMedia("(max-width: 869px) and (pointer: coarse)").matches);
     const [installEvent, setInstallEvent] = useState(() => window.__edpInstallPrompt ?? null);
     const [isVisible, setIsVisible] = useState(false);
     const [isClosing, setIsClosing] = useState(false);
@@ -108,22 +127,30 @@ export default function InstallAppPopUp({ blocked = false }) {
     }, []);
 
     useEffect(() => {
-        const query = window.matchMedia("(max-width: 869px) and (pointer: coarse)");
-        const updatePhone = () => setIsPhone(query.matches);
         const onAvailable = () => setInstallEvent(window.__edpInstallPrompt ?? null);
         const onInstalled = () => close(false);
-        query.addEventListener("change", updatePhone);
         window.addEventListener("edp-install-available", onAvailable);
         window.addEventListener("edp-app-installed", onInstalled);
         return () => {
-            query.removeEventListener("change", updatePhone);
             window.removeEventListener("edp-install-available", onAvailable);
             window.removeEventListener("edp-app-installed", onInstalled);
         };
     }, []);
 
     const waitingForDisclaimer = disclaimerPending && window.location.pathname === "/login";
-    const shouldShow = isPhone && !blocked && !waitingForDisclaimer && platform !== "other" && !isAlreadyInstalled() && !isSnoozed();
+    const isDesktop = platform.startsWith("desktop");
+    const canShow = platform !== "other"
+        && (!NEEDS_PROMPT.includes(platform) || Boolean(installEvent) || Boolean(FORCED_PLATFORM))
+        && !isAlreadyInstalled()
+        && !isSnoozed();
+    const shouldShow = canShow && !blocked && !waitingForDisclaimer;
+
+    // Le guide des notifications attend que cette pop-up soit fermee (sinon
+    // les deux s'empilent au lancement).
+    useEffect(() => {
+        window.__edpInstallPopUpActive = canShow;
+        if (!canShow) window.dispatchEvent(new Event("edp-install-popup-closed"));
+    }, [canShow]);
 
     useEffect(() => {
         if (!shouldShow) return undefined;
@@ -139,6 +166,8 @@ export default function InstallAppPopUp({ blocked = false }) {
         setTimeout(() => {
             setIsVisible(false);
             setIsClosing(false);
+            window.__edpInstallPopUpActive = false;
+            window.dispatchEvent(new Event("edp-install-popup-closed"));
         }, 300);
     }
 
@@ -148,14 +177,25 @@ export default function InstallAppPopUp({ blocked = false }) {
         const choice = await installEvent.userChoice.catch(() => null);
         window.__edpInstallPrompt = null;
         setInstallEvent(null);
-        if (choice?.outcome === "accepted") {
-            close(true, true);
-        }
+        // Accepte : plus jamais. Refuse : comme "Plus tard".
+        close(true, choice?.outcome === "accepted");
     }
 
     if (!isVisible) return null;
 
-    const steps = platform === "ios-safari" || platform === "ios-other"
+    const steps = platform === "desktop-safari"
+        ? [
+            <>Dans la barre de menus, ouvre <strong>Fichier</strong></>,
+            <>Choisis <strong>Ajouter au Dock</strong></>,
+            <>Confirme avec <strong>Ajouter</strong></>,
+        ]
+        : platform === "desktop-chromium"
+        ? [
+            <>Clique sur l'icône <strong>Installer</strong> à droite de la barre d'adresse</>,
+            <>Ou ouvre le menu <MenuDotsIcon /> et cherche <strong>Installer</strong></>,
+            <>Confirme avec <strong>Installer</strong></>,
+        ]
+        : platform === "ios-safari" || platform === "ios-other"
         ? [
             <>Touche <strong>Partager</strong> <ShareIcon /> {platform === "ios-safari" ? "en bas de Safari" : "dans le menu du navigateur"}</>,
             <>Choisis <strong>Sur l'écran d'accueil</strong> <AddSquareIcon /></>,
@@ -168,21 +208,23 @@ export default function InstallAppPopUp({ blocked = false }) {
         ];
 
     return (
-        <div className={`install-popup-backdrop${isClosing ? " closing" : ""}`} onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
-            <section className={`install-popup${isClosing ? " closing" : ""}`} role="dialog" aria-modal="true" aria-labelledby="install-popup-title">
+        <div className={`install-popup-backdrop${isDesktop ? " desktop" : ""}${isClosing ? " closing" : ""}`} onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
+            <section className={`install-popup${isDesktop ? " desktop" : ""}${isClosing ? " closing" : ""}`} role="dialog" aria-modal="true" aria-labelledby="install-popup-title">
                 <button type="button" className="install-popup-close" onClick={() => close()} aria-label="Fermer">✕</button>
 
                 <div className="install-popup-header">
                     <img src="/images/EDP-logo-192.png" alt="" className="install-popup-icon" />
                     <div>
-                        <h2 id="install-popup-title">Mets EDP sur ton écran d'accueil</h2>
-                        <p>Une icône comme une vraie app, en plein écran. Rien à télécharger, pas de store.</p>
+                        <h2 id="install-popup-title">{isDesktop ? "Installe EDP sur ton ordinateur" : "Mets EDP sur ton écran d'accueil"}</h2>
+                        <p>{isDesktop
+                            ? "Une vraie fenêtre d'app, lancée depuis le bureau ou la barre des tâches. Rien à télécharger."
+                            : "Une icône comme une vraie app, en plein écran. Rien à télécharger, pas de store."}</p>
                     </div>
                 </div>
 
                 {installEvent ? (
                     <button type="button" className="install-popup-primary" onClick={install}>
-                        Ajouter à l'écran d'accueil
+                        {isDesktop ? "Installer l'application" : "Ajouter à l'écran d'accueil"}
                     </button>
                 ) : (
                     <>
