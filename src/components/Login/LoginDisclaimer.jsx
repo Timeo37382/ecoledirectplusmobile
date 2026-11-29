@@ -16,8 +16,7 @@ export function shouldShowLoginDisclaimer() {
 /*
  * Chaque phrase doit rester vraie au regard du code :
  *   - connexion : api/proxy.js (relai, rien d'enregistre, region cdg1 = Paris) ;
- *   - appareil : src/utils/utils.js (cle propre a l'appareil), sauvegarde
- *     Android desactivee (AndroidManifest.xml) ;
+ *   - appareil : src/utils/utils.js (cle propre a l'appareil) ;
  *   - notifications : api/push.js (identifiants + jeton chiffres, numeros des
  *     elements seulement, effacement a la desactivation ou a la deconnexion,
  *     identifiants effaces si EcoleDirecte refuse la reconnexion, appareil
@@ -45,7 +44,7 @@ export default function LoginDisclaimer({ onClose }) {
                     <strong>Connexion :</strong> tes identifiants passent par notre serveur (hébergé par Vercel, en France), qui les transmet à EcoleDirecte sans les enregistrer. Tes notes, messages et devoirs passent par ce même relais, sans y être conservés.
                 </li>
                 <li>
-                    <strong>Sur ton téléphone :</strong> si tu restes connecté, tes identifiants y sont gardés, protégés par une clé propre à l'appareil. Dans l'appli Android, ils sont exclus des sauvegardes du téléphone. « Se déconnecter » les efface.
+                    <strong>Sur ton téléphone :</strong> si tu restes connecté, tes identifiants y sont gardés, protégés par une clé propre à l'appareil. « Se déconnecter » les efface.
                 </li>
                 <li>
                     <strong>Notifications appli fermée</strong> (option à activer dans les paramètres) : tes identifiants et ta session sont alors stockés chiffrés sur notre serveur (base Upstash), pour vérifier tes nouveautés toutes les 15 min. Le serveur ne garde que les numéros des notes, devoirs et messages, pas leur contenu. Le texte des notifications passe chiffré par le service de ton téléphone (Google ou Apple).

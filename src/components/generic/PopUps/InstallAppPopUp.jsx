@@ -20,8 +20,8 @@ import "./InstallAppPopUp.css";
  * - Autres navigateurs Android (Firefox...) : etapes via le menu.
  * - Firefox ordinateur : ne sait pas installer, rien.
  *
- * Jamais affichee : si l'app est deja ouverte en mode application, dans
- * l'APK, ou si l'utilisateur l'a fermee recemment.
+ * Jamais affichee : si l'app est deja ouverte en mode application, ou si
+ * l'utilisateur l'a fermee recemment.
  */
 
 const STORAGE_KEY = "edp-install-popup";
@@ -67,9 +67,7 @@ const NEEDS_PROMPT = ["android-chromium", "desktop-chromium"];
 function isAlreadyInstalled() {
     return Boolean(
         window.navigator.standalone
-        || window.matchMedia("(display-mode: standalone)").matches
-        || window.__EDP_APP__ // coquille APK Tauri
-        || window.__TAURI__,
+        || window.matchMedia("(display-mode: standalone)").matches,
     );
 }
 

@@ -15,14 +15,8 @@ import { getOS } from "./utils/utils";
  * de sa propre instanciation. C'etait un vestige d'un ancien mecanisme de
  * requetes.
  *
- * Il fallait surtout le retirer parce qu'il faisait planter l'application
- * Android : le pont Android de Wry parse avec `http::Uri` chaque URL que le
- * WebView commence a charger, puis `unwrap()` le resultat. Un iframe en srcDoc
- * navigue vers `about:srcdoc`, une URL sans autorite que ce parseur refuse. Le
- * panic qui s'ensuit traverse une frontiere C, donc il ne peut pas se derouler :
- * le processus est abort (SIGABRT) et l'app se ferme.
- *
- * Le garde-fou complementaire est dans src-tauri/src/lib.rs (on_navigation).
+ * Il faisait en outre planter l'ancienne coquille Android (Tauri), retiree
+ * depuis le passage en PWA.
  */
 
 const splashScreen = document.getElementById("loading-start");

@@ -5,11 +5,12 @@
  * le cookie GTK renvoyé par login.awp?gtk=1 doit être relu puis renvoyé en
  * en-tête X-GTK, ce que JS ne peut pas faire en cross-origin. Deux solutions :
  *
- *   - DIRECT : une coquille native (APK Tauri) ou l'extension EDP Unblock
- *     intercepte window.fetch et passe par un client HTTP natif. Les requêtes
- *     sortent alors par l'IP de l'appareil de l'utilisateur.
+ *   - DIRECT : l'extension EDP Unblock intercepte window.fetch et passe par
+ *     un client HTTP natif. Les requêtes sortent alors par l'IP de l'appareil
+ *     de l'utilisateur.
  *
- *   - PROXY  : repli pour les plateformes sans coquille ni extension (iOS).
+ *   - PROXY  : cas général (appli installée en PWA, navigateurs sans
+ *     l'extension).
  *     Les requêtes passent par notre propre domaine, qui gère le GTK côté
  *     serveur. Toutes ces requêtes sortent par l'IP du proxy.
  *
@@ -32,8 +33,8 @@ export const TRANSPORT = {
 
 /**
  * Mode forcé après détection explicite (message EDP_UNBLOCK). Tant qu'il est
- * null, le mode est redéterminé à chaque appel : la coquille native et
- * l'extension s'annoncent de façon asynchrone, on ne veut donc pas figer le
+ * null, le mode est redéterminé à chaque appel : l'extension s'annonce de
+ * façon asynchrone, on ne veut donc pas figer le
  * choix sur une détection trop précoce.
  */
 let forcedTransport = null;
@@ -41,10 +42,6 @@ let forcedTransport = null;
 function hasNativeBridge() {
     if (typeof window === "undefined") {
         return false;
-    }
-    // Coquille Tauri : injection/index.js définit ces globales et remplace fetch.
-    if (window.__EDP_APP__ || window.__TAURI__) {
-        return true;
     }
     // Extension EDP Unblock : marque le document une fois active.
     return document.documentElement.classList.contains("edp-unblock");

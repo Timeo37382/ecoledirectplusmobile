@@ -1,7 +1,9 @@
 # Déploiement — version mobile auto-hébergée
 
 Cette version modifiée supprime la dépendance obligatoire à l'extension
-EDP Unblock, pour pouvoir être utilisée sur iPhone comme sur Android.
+EDP Unblock, pour pouvoir être utilisée sur iPhone comme sur Android, en
+application installée (PWA). L'ancienne coquille Android (APK Tauri) a été
+retirée : la PWA la remplace.
 
 ## Pourquoi deux modes
 
@@ -14,17 +16,15 @@ Le front choisit donc son transport à l'exécution (`src/utils/api.js`) :
 
 | Mode | Quand | Sortie réseau |
 |---|---|---|
-| **direct** | APK Android (coquille Tauri), ou desktop avec l'extension | IP de l'utilisateur |
-| **proxy** | iOS, et tout navigateur sans extension | IP du proxy |
+| **direct** | ordinateur avec l'extension EDP Unblock | IP de l'utilisateur |
+| **proxy** | PWA (iPhone, Android) et tout navigateur sans extension | IP du proxy |
 
-La détection se fait sur `window.__EDP_APP__` / `window.__TAURI__` (présents dès
-l'injection dans l'APK), sur la classe `edp-unblock` posée sur le document, et
-sur le message `EDP_UNBLOCK`.
+La détection se fait sur la classe `edp-unblock` posée sur le document et sur
+le message `EDP_UNBLOCK`.
 
-**Conséquence pratique :** seuls les utilisateurs iPhone passent par l'IP
-commune. Les Android qui installent l'APK et les desktops avec l'extension
-sortent par leur propre IP. C'est ce qui limite le risque de blocage côté
-EcoleDirecte.
+**Conséquence pratique :** presque tous les utilisateurs passent par l'IP
+commune du proxy. La limitation des tentatives de connexion (`api/_lib/
+security.js`) protège cette IP et les comptes.
 
 ## 1. Le front
 
@@ -129,39 +129,17 @@ hachage de l'identifiant du compte. Une écriture n'est acceptée qu'après une
 vérification auprès d'EcoleDirecte (lecture de la timeline avec le jeton de
 session de l'utilisateur). Aucun log.
 
-## 3. L'APK Android (optionnel mais recommandé)
-
-Évite l'IP partagée pour ceux qui l'installent. Se construit depuis Windows,
-aucun Mac nécessaire.
-
-Prérequis : Android SDK + NDK, JDK 17, Rust.
-
-```bash
-npm install
-npx tauri android init      # si gen/android doit être régénéré
-npx tauri android build --apk
-```
-
-L'APK est une simple coquille qui charge ton domaine et remplace `window.fetch`
-par le client HTTP natif — c'est ce qui rend le mode direct possible.
-
-Les URLs à ajuster (`TON-DOMAINE.fr` en dur pour l'instant) :
-
-- `src-tauri/tauri.conf.json` → `devUrl` et `frontendDist`
-- `src-tauri/src/lib.rs` → `app_url`
-
-## 4. Installation côté utilisateurs
+## 3. Installation côté utilisateurs
 
 - **iPhone** : ouvrir le site dans Safari → Partager → « Sur l'écran d'accueil ».
   Safari uniquement, les autres navigateurs iOS ne savent pas installer de PWA.
-- **Android** : installer l'APK, ou à défaut « Ajouter à l'écran d'accueil »
-  depuis Chrome (auquel cas le mode proxy s'applique).
+- **Android** : ouvrir le site dans Chrome → « Installer l'application » (la
+  pop-up d'installation le propose).
 
 ## À faire avant la mise en ligne
 
-- Remplacer `TON-DOMAINE.fr` dans `src-tauri/tauri.conf.json` et
-  `src-tauri/src/lib.rs` (nécessaire seulement pour l'APK Android), et dans
-  `worker/wrangler.toml` si tu pars sur Cloudflare. **Rien à remplacer pour
+- Remplacer `TON-DOMAINE.fr` dans `worker/wrangler.toml` si tu pars sur
+  Cloudflare. **Rien à remplacer pour
   Vercel** : la configuration ne code aucun domaine en dur.
 - Les webhooks Discord dans `src/App.jsx` (`carpeConviviale`, `sardineInsolente`,
   `thonFrustre`) pointent vers des placeholders : les remplacer ou neutraliser
