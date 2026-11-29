@@ -11,6 +11,8 @@
  *   POST /edp-push?action=test-self     { endpoint }  notification de test a cet appareil seulement
  *   POST /edp-push?action=broadcast-test   notification de test a tous les abonnes
  *   GET  /edp-push?action=status        etat des abonnements (sans donnee personnelle)
+ *   GET  /edp-push?action=history       dernieres verifications : heure, duree, source,
+ *        compteurs (public : aucune donnee d'eleve), pour voir si le cron passe
  *        (reserves a l'administrateur : en-tete x-edp-admin = PUSH_ADMIN_KEY,
  *        un secret DISTINCT de la cle de chiffrement ; sans PUSH_ADMIN_KEY,
  *        ces deux actions sont desactivees)
@@ -61,6 +63,13 @@ const SPOOFED_HEADERS = {
 
 const SUBSCRIBERS_SET = "edp:push:subscribers";
 const CHECK_LOCK_KEY = "edp:push:check-lock";
+// Journal des 100 dernieres verifications (sans donnee personnelle).
+const CHECK_LOG_KEY = "edp:push:check-log";
+const CHECK_LOG_LENGTH = 100;
+// Notification refusee par le service push (hors abonnement expire) :
+// reessayee aux verifications suivantes pendant 24 h au plus.
+const PENDING_MAX_AGE_MS = 86_400_000;
+const PENDING_MAX = 20;
 // Deux verifications completes ne peuvent pas etre plus rapprochees que ca,
 // meme si quelqu'un appelle l'adresse en boucle.
 const CHECK_MIN_INTERVAL_S = 8 * 60;
@@ -275,31 +284,51 @@ function summarize(events) {
     ].filter(Boolean).join(", ");
 }
 
-/** Renvoie false si l'abonnement n'existe plus (a supprimer). */
-async function push(subscription, payload) {
+/** "sent", "gone" (abonnement expire, a supprimer) ou "failed-<code>". */
+async function sendPush(subscription, payload) {
     try {
-        await webpush.sendNotification(subscription, JSON.stringify(payload), { TTL: 6 * 3600, urgency: "high" });
-        return true;
+        await webpush.sendNotification(subscription, JSON.stringify(payload), { TTL: 12 * 3600, urgency: "high" });
+        return "sent";
     } catch (error) {
-        return !(error?.statusCode === 404 || error?.statusCode === 410);
+        if (error?.statusCode === 404 || error?.statusCode === 410) return "gone";
+        return `failed-${error?.statusCode ?? "network"}`;
     }
 }
 
+/** Renvoie false si l'abonnement n'existe plus (a supprimer). */
+async function push(subscription, payload) {
+    return (await sendPush(subscription, payload)) !== "gone";
+}
+
+/**
+ * Avant : un envoi refuse (autre que "abonnement expire") etait compte comme
+ * fait, et la nouveaute etait perdue. Maintenant les refus sont renvoyes
+ * pour etre retentes a la verification suivante.
+ * @returns { gone, failed: evenements non envoyes, error }
+ */
 async function pushEvents(record, events) {
     const urlFor = (path) => `/app/${record.accountIndex ?? 0}/${path}`;
     if (events.length <= MAX_SEPARATE_PUSHES) {
+        const failed = [];
+        let error = null;
         for (const event of events) {
-            const alive = await push(record.subscription, { title: event.title, body: event.body, tag: event.id, url: urlFor(event.path) });
-            if (!alive) return false;
+            const result = await sendPush(record.subscription, { title: event.title, body: event.body, tag: event.id, url: urlFor(event.path) });
+            if (result === "gone") return { gone: true, failed: [], error: null };
+            if (result !== "sent") {
+                failed.push(event);
+                error = result;
+            }
         }
-        return true;
+        return { gone: false, failed, error };
     }
-    return push(record.subscription, {
+    const result = await sendPush(record.subscription, {
         title: `${events.length} nouveautés sur EDP`,
         body: summarize(events),
         tag: "edp-updates-summary",
         url: urlFor("dashboard"),
     });
+    if (result === "gone") return { gone: true, failed: [], error: null };
+    return result === "sent" ? { gone: false, failed: [], error: null } : { gone: false, failed: events, error: result };
 }
 
 /* ---------- Verification d'un abonne ---------- */
@@ -364,24 +393,56 @@ async function checkSubscriber(config, key, redisKey) {
 
     upgradeTypes(record);
     const next = buildSnapshot(raw, record.snapshot ?? null);
-    const events = diffSnapshots(record.snapshot ?? null, next, raw)
+    const fresh = diffSnapshots(record.snapshot ?? null, next, raw)
         .filter((event) => (record.types ?? VALID_TYPES).includes(event.type));
+    // Nouveautes dont l'envoi a echoue aux verifications precedentes.
+    const pending = (Array.isArray(record.pending) ? record.pending : [])
+        .filter((event) => Date.now() - (event.at ?? 0) < PENDING_MAX_AGE_MS)
+        .filter((event) => !fresh.some((other) => other.id === event.id));
+    const events = [...pending, ...fresh];
 
     record.snapshot = next;
     record.token = session.token;
     record.token2fa = session.token2fa;
     record.lastCheck = Date.now();
 
+    let outcome = `ok-${events.length}`;
     if (events.length > 0) {
-        const alive = await pushEvents(record, events);
-        if (!alive) {
+        const sent = await pushEvents(record, events);
+        if (sent.gone) {
             await redis(config, ["DEL", redisKey]);
             await redis(config, ["SREM", SUBSCRIBERS_SET, redisKey]);
             return "gone";
         }
+        record.pending = sent.failed.slice(-PENDING_MAX);
+        record.lastPush = { at: Date.now(), sent: events.length - sent.failed.length, failed: sent.failed.length, error: sent.error };
+        if (sent.error) outcome = `push-${sent.error}`;
+    } else {
+        record.pending = [];
     }
     await writeRecord(config, key, redisKey, record);
-    return `ok-${events.length}`;
+    return outcome;
+}
+
+/* ---------- Journal des verifications ---------- */
+
+/** Qui a lance la verification (pour voir si le cron passe vraiment). */
+function checkSource(req) {
+    const declared = String(req.headers["x-edp-source"] ?? "").toLowerCase();
+    if (/^[a-z0-9.-]{1,32}$/.test(declared)) return declared;
+    const agent = String(req.headers["user-agent"] ?? "").toLowerCase();
+    if (agent.includes("cron-job.org")) return "cron-job.org";
+    if (agent.startsWith("curl")) return "curl";
+    return "autre";
+}
+
+async function logCheck(config, entry) {
+    try {
+        await redis(config, ["LPUSH", CHECK_LOG_KEY, JSON.stringify(entry)]);
+        await redis(config, ["LTRIM", CHECK_LOG_KEY, "0", String(CHECK_LOG_LENGTH - 1)]);
+    } catch {
+        // Le journal ne doit jamais empecher la verification.
+    }
 }
 
 /* ---------- Handler ---------- */
@@ -451,11 +512,14 @@ export default async function handler(req, res) {
             if (checkSecret && !secretMatches(req.headers["x-edp-cron"], checkSecret)) {
                 return res.status(403).json({ code: 403, message: "Accès refusé." });
             }
+            const source = checkSource(req);
             // Verrou : une verification a la fois, et pas plus d'une toutes les 8 min.
             const locked = await redis(config, ["SET", CHECK_LOCK_KEY, String(Date.now()), "NX", "EX", String(CHECK_MIN_INTERVAL_S)]);
             if (locked !== "OK") {
+                await logCheck(config, { at: Date.now(), source, locked: true });
                 return res.status(200).json({ code: 200, message: "Vérification déjà faite récemment." });
             }
+            const startedAt = Date.now();
             const keys = (await redis(config, ["SMEMBERS", SUBSCRIBERS_SET])) ?? [];
             const results = {};
             for (const redisKey of keys) {
@@ -467,8 +531,18 @@ export default async function handler(req, res) {
                 }
                 results[outcome] = (results[outcome] ?? 0) + 1;
             }
+            await logCheck(config, { at: startedAt, ms: Date.now() - startedAt, source, subscribers: keys.length, results });
             // Uniquement des compteurs : aucune donnee d'eleve dans la reponse.
             return res.status(200).json({ code: 200, subscribers: keys.length, results });
+        }
+
+        // Dernieres verifications (public : heures, durees, sources, compteurs).
+        if (action === "history") {
+            const entries = ((await redis(config, ["LRANGE", CHECK_LOG_KEY, "0", String(CHECK_LOG_LENGTH - 1)])) ?? [])
+                .map((entry) => { try { return JSON.parse(entry); } catch { return null; } })
+                .filter(Boolean)
+                .map((entry) => ({ ...entry, at: new Date(entry.at).toISOString() }));
+            return res.status(200).json({ code: 200, now: new Date().toISOString(), checks: entries });
         }
 
         // Etat des abonnements (administrateur, lecture seule, rien n'est envoye).
@@ -487,6 +561,8 @@ export default async function handler(req, res) {
                         lastCheck: record.lastCheck ? new Date(record.lastCheck).toISOString() : null,
                         status: record.status ?? null,
                         hasSnapshot: !!record.snapshot,
+                        pending: Array.isArray(record.pending) ? record.pending.length : 0,
+                        lastPush: record.lastPush ? { ...record.lastPush, at: new Date(record.lastPush.at).toISOString() } : null,
                     } : { missing: true });
                 } catch (error) {
                     devices.push({ error: safeErrorCode(error) });

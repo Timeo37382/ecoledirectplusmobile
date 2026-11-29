@@ -21,6 +21,7 @@ import { getGradeValue, calcAverage, findCategory, calcCategoryAverage, calcGene
 import { areOccurenciesEqual, createUserLists, encrypt, decrypt, getBrowser } from "./utils/utils";
 import { getCurrentSchoolYear } from "./utils/date";
 import { NOTIFICATION_TYPES, buildSnapshot, diffSnapshots, readSnapshot, writeSnapshot, readFeed, writeFeed, notifyEvents } from "./utils/notifications";
+import { isServerPushActiveFor } from "./utils/push";
 import { apiRoot, bodyContentType, isProxyTransport, setTransport, TRANSPORT, SESSION_IDENTITY, SESSION_IDENTITY_HEADER, MOBILE_API_VERSION, setSessionIdentity } from "./utils/api";
 import EdpuLogo from "./components/graphics/EdpuLogo";
 import { tr } from "date-fns/locale";
@@ -3798,7 +3799,13 @@ export default function App({ edpFetch }) {
                 const fresh = events.filter((event) => !known.has(event.id));
                 writeFeed(account.id, [...fresh, ...oldFeed]);
                 setUpdatesFeed(readFeed(account.id));
-                notifyEvents(fresh, activeAccount);
+                // Si le serveur suit deja ce compte sur cet appareil, il a
+                // envoye ces notifications (ou va le faire) : les renvoyer ici
+                // les faisait arriver en double, "apres coup", a l'ouverture.
+                // Elles restent dans le fil des nouveautes de l'accueil.
+                if (!(await isServerPushActiveFor(account.id))) {
+                    notifyEvents(fresh, activeAccount);
+                }
             }
         } catch (error) {
             if (error?.name !== "AbortError") {

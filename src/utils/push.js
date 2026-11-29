@@ -20,6 +20,25 @@ async function registration() {
     return (await navigator.serviceWorker.getRegistration()) ?? null;
 }
 
+// Compte suivi par le serveur sur cet appareil (pour que l'appli ne renvoie
+// pas, a l'ouverture, les notifications deja envoyees par le serveur).
+const PUSH_ACCOUNT_KEY = "edp-push-account";
+
+/** true si le serveur envoie deja les notifications de ce compte a cet appareil. */
+export async function isServerPushActiveFor(accountId) {
+    try {
+        if (!pushSupported()) return false;
+        const stored = localStorage.getItem(PUSH_ACCOUNT_KEY);
+        if (stored !== null && stored !== String(accountId)) return false;
+        const active = Boolean(await getPushSubscription());
+        // Abonnements faits avant ce reglage : le compte ouvert est celui suivi.
+        if (active && stored === null) localStorage.setItem(PUSH_ACCOUNT_KEY, String(accountId));
+        return active;
+    } catch {
+        return false;
+    }
+}
+
 export async function getPushSubscription() {
     const reg = await registration();
     return reg?.pushManager ? reg.pushManager.getSubscription() : null;
@@ -82,6 +101,7 @@ export async function subscribePush({ credentials, account, accountIndex, types 
         await subscription.unsubscribe().catch(() => {});
         throw error;
     }
+    localStorage.setItem(PUSH_ACCOUNT_KEY, String(account.id));
 }
 
 /**
@@ -95,6 +115,7 @@ export async function unsubscribePush({ getSubscription = getPushSubscription, s
     if (!subscription) return;
     await send("unsubscribe", { endpoint: subscription.endpoint });
     await subscription.unsubscribe().catch(() => {});
+    globalThis.localStorage?.removeItem(PUSH_ACCOUNT_KEY);
 }
 
 /**
