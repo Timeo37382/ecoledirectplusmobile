@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import "./CopyButton.css"
 import CopyIcon from "../graphics/CopyIcon";
 import CheckedIcon from "../graphics/CheckedIcon";
+import { copyText } from "../../utils/share";
 
 export default function CopyButton({ content, className = "", ...props }) {
     const [contentCopied, setContentCopied] = useState(false);
@@ -11,8 +12,9 @@ export default function CopyButton({ content, className = "", ...props }) {
 
     const handleClick = () => {
         if (content) {
-            navigator.clipboard.writeText(content)
-                .then(() => {
+            copyText(content)
+                .then((done) => {
+                    if (!done) return;
                     setContentCopied(true);
                     if (timeoutId) {
                         clearTimeout(timeoutId.current);

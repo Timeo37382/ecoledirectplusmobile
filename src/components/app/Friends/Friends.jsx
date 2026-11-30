@@ -4,6 +4,7 @@ import qrcode from "qrcode-generator";
 
 import { formatFriendCode, friendsClient, initials, inviteLink } from "../../../utils/friends";
 import { EdpDevice, isNativeApp } from "../../../utils/native";
+import { shareText } from "../../../utils/share";
 import Switch from "../../generic/UserInputs/Switch";
 import FriendSheet from "./FriendSheet";
 import QrScanner from "./QrScanner";
@@ -164,20 +165,13 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
     const link = profile ? inviteLink(profile.code) : "";
 
     const share = async () => {
-        if (navigator.share) {
-            try {
-                await navigator.share({ title: "Ajoute-moi sur EDP Mobile", text: `Mon code ami EDP Mobile : ${formatFriendCode(profile.code)}`, url: link });
-                return;
-            } catch {
-                // partage annule : on copie a la place
-            }
-        }
-        try {
-            await navigator.clipboard.writeText(link);
-            setMessage({ ok: true, text: "Lien copié ✓" });
-        } catch {
-            setMessage({ ok: false, text: link });
-        }
+        const result = await shareText({
+            title: "Ajoute-moi sur EDP Mobile",
+            text: `Mon code ami EDP Mobile : ${formatFriendCode(profile.code)}`,
+            url: link,
+        });
+        if (result === "copied") setMessage({ ok: true, text: "Lien d'invitation copié ✓" });
+        if (result === "failed") setMessage({ ok: false, text: link });
     };
 
     const sendRequest = (event) => {

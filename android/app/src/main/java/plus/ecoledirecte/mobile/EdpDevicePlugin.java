@@ -2,6 +2,8 @@ package plus.ecoledirecte.mobile;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -185,6 +187,35 @@ public class EdpDevicePlugin extends Plugin {
             return;
         }
         resolve(call, openAppDetails() ? "app" : "none");
+    }
+
+    /* ---------- Partage et copie (absents de la WebView) ---------- */
+
+    @PluginMethod
+    public void shareText(PluginCall call) {
+        String text = call.getString("text", "");
+        String title = call.getString("title", "Partager");
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_TEXT, text);
+            send.putExtra(Intent.EXTRA_SUBJECT, title);
+            getActivity().startActivity(Intent.createChooser(send, title));
+            call.resolve();
+        } catch (Exception error) {
+            call.reject("share_unavailable");
+        }
+    }
+
+    @PluginMethod
+    public void copyText(PluginCall call) {
+        ClipboardManager clipboard = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard == null) {
+            call.reject("clipboard_unavailable");
+            return;
+        }
+        clipboard.setPrimaryClip(ClipData.newPlainText("EDP Mobile", call.getString("text", "")));
+        call.resolve();
     }
 
     @PluginMethod
