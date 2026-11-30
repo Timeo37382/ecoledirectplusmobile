@@ -17,6 +17,11 @@ public class MainActivity extends BridgeActivity {
         // Raccourcis vers les reglages du telephone (EdpDevicePlugin.java).
         registerPlugin(EdpDevicePlugin.class);
         super.onCreate(savedInstanceState);
+        // Apercu de l'appareil photo (lecteur de QR des Amis) : la video doit
+        // pouvoir demarrer sans toucher.
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
+        }
         createNotificationChannel();
     }
 

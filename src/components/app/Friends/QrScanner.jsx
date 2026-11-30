@@ -11,6 +11,9 @@ export default function QrScanner({ onResult, onClose }) {
     const videoRef = useRef(null);
     const canvasRef = useRef(null);
     const [error, setError] = useState("");
+    // Lecture bloquee sans toucher (certaines WebView Android, ancienne APK) :
+    // un bouton "Activer la camera" relance la video.
+    const [needsTap, setNeedsTap] = useState(false);
 
     useEffect(() => {
         let stream = null;
@@ -32,9 +35,15 @@ export default function QrScanner({ onResult, onClose }) {
                 });
                 if (stopped) return stop();
                 const video = videoRef.current;
-                video.srcObject = stream;
+                video.muted = true;
                 video.setAttribute("playsinline", "true");
-                await video.play();
+                video.setAttribute("muted", "true");
+                video.srcObject = stream;
+                try {
+                    await video.play();
+                } catch {
+                    setNeedsTap(true);
+                }
 
                 let detect;
                 if ("BarcodeDetector" in window) {
@@ -86,9 +95,19 @@ export default function QrScanner({ onResult, onClose }) {
 
     return createPortal(
         <div className="fr-scanner" role="dialog" aria-modal="true" aria-label="Scanner un QR code">
-            <video ref={videoRef} className="fr-scanner-video" muted playsInline />
+            {/* poster transparent : pas de gros bouton "lecture" gris avant l'image */}
+            <video ref={videoRef} className="fr-scanner-video" muted playsInline autoPlay poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
             <canvas ref={canvasRef} hidden />
             <div className="fr-scanner-frame" aria-hidden="true" />
+            {needsTap && !error && (
+                <button
+                    type="button"
+                    className="fr-scanner-start"
+                    onClick={() => videoRef.current?.play().then(() => setNeedsTap(false)).catch(() => {})}
+                >
+                    Activer la caméra
+                </button>
+            )}
             <p className="fr-scanner-hint">{error || "Vise le QR code de ton ami"}</p>
             <button type="button" className="fr-scanner-close" onClick={onClose} aria-label="Fermer le lecteur">✕</button>
         </div>,
