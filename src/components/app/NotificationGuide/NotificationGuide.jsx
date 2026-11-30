@@ -82,10 +82,45 @@ export default function NotificationGuide() {
 
     const openNative = (method) => EdpDevice[method]().catch(() => {});
 
+    // "Tout configurer" : les fenetres du systeme a la suite (notifications,
+    // batterie), puis l'ecran du demarrage automatique, que seule la personne
+    // peut cocher (aucune autorisation Android ne le permet a une appli).
+    const AUTOSTART_KEY = "edp-native-autostart-opened";
+    const SETUP_DONE_KEY = "edp-native-setup-done";
+    const [setupStep, setSetupStep] = useState("");
+    const autostartOpened = localStorage.getItem(AUTOSTART_KEY) === "1";
+
+    async function setupAll() {
+        setMessage(null);
+        setSetupStep("notifications");
+        await EdpDevice.requestNotifications().catch(() => {});
+        setSetupStep("battery");
+        await EdpDevice.requestBatteryExemption().catch(() => {});
+        const info = await nativeDeviceInfo();
+        if (info) setNativeInfo(info);
+        if (info?.hasAutostartScreen) {
+            setSetupStep("autostart");
+            setMessage({ ok: true, text: "Dernière étape : active « EDP Mobile » dans la liste du démarrage automatique, puis reviens ici." });
+            await EdpDevice.openAutostart().catch(() => {});
+            localStorage.setItem(AUTOSTART_KEY, "1");
+        } else {
+            setMessage({ ok: true, text: "C'est réglé ✓" });
+        }
+        localStorage.setItem(SETUP_DONE_KEY, "1");
+        setSetupStep("");
+    }
+
+    const SETUP_LABELS = { notifications: "Notifications…", battery: "Batterie…", autostart: "Démarrage automatique…" };
+    const nativeAllDone = nativeInfo
+        && nativeInfo.notificationsEnabled
+        && nativeInfo.ignoringBatteryOptimizations
+        && (!nativeInfo.hasAutostartScreen || autostartOpened);
+
     // Ouverture automatique : une fois, sur telephone.
     useEffect(() => {
         const isPhone = window.matchMedia("(max-width: 869px) and (pointer: coarse)").matches;
-        if (!isPhone || isSnoozed()) return undefined;
+        const nativeFirstLaunch = native && localStorage.getItem(SETUP_DONE_KEY) !== "1";
+        if (!nativeFirstLaunch && (!isPhone || isSnoozed())) return undefined;
         let timer = null;
         // La pop-up d'installation passe d'abord (sur iPhone, installer est
         // de toute facon necessaire pour les notifications).
@@ -228,6 +263,11 @@ export default function NotificationGuide() {
                     {native && nativeInfo && (
                         <>
                             <h3 className="notif-guide-heading">Réglages du téléphone</h3>
+                            {!nativeAllDone && (
+                                <button type="button" className="install-popup-primary notif-guide-setup-all" onClick={setupAll} disabled={setupStep !== ""}>
+                                    {setupStep ? SETUP_LABELS[setupStep] : "Tout configurer en 3 touchers"}
+                                </button>
+                            )}
                             <ul className="notif-guide-checklist">
                                 <li>
                                     <StepStatus done={nativeInfo.notificationsEnabled} />
@@ -247,12 +287,12 @@ export default function NotificationGuide() {
                                 </li>
                                 {nativeInfo.hasAutostartScreen && (
                                     <li>
-                                        <StepStatus done={false} />
+                                        <StepStatus done={autostartOpened} />
                                         <span className="notif-guide-label">
                                             Démarrage automatique
                                             <small className="notif-guide-hint">Active EDP Mobile dans la liste.</small>
                                         </span>
-                                        <button type="button" className="notif-guide-action" onClick={() => openNative("openAutostart")}>
+                                        <button type="button" className="notif-guide-action" onClick={() => { openNative("openAutostart"); localStorage.setItem(AUTOSTART_KEY, "1"); }}>
                                             Ouvrir
                                         </button>
                                     </li>

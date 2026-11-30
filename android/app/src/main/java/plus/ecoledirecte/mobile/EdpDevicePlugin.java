@@ -1,5 +1,6 @@
 package plus.ecoledirecte.mobile;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.ComponentName;
 import android.content.Context;
@@ -14,8 +15,14 @@ import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+
+import androidx.activity.result.ActivityResult;
 
 import java.util.Locale;
 
@@ -30,10 +37,19 @@ import java.util.Locale;
  *   openBatteryOptimization()   "ne pas optimiser la batterie" pour EDP
  *   openNotificationSettings()  reglages des notifications d'EDP
  *   openAppSettings()           fiche de l'appli
+ *   requestNotifications()      fenetre systeme "Autoriser les notifications"
+ *                               (Android 13+), resout { granted }
+ *   requestBatteryExemption()   fenetre systeme "Ignorer l'optimisation de la
+ *                               batterie", resout { granted } a sa fermeture
  *
  * Chaque methode renvoie { opened: "nom de l'ecran ouvert" }.
  */
-@CapacitorPlugin(name = "EdpDevice")
+@CapacitorPlugin(
+    name = "EdpDevice",
+    permissions = {
+        @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS })
+    }
+)
 public class EdpDevicePlugin extends Plugin {
 
     /** Ecrans "demarrage automatique" connus, par marque (le premier qui existe est ouvert). */
@@ -156,5 +172,75 @@ public class EdpDevicePlugin extends Plugin {
     @PluginMethod
     public void openAppSettings(PluginCall call) {
         resolve(call, openAppDetails() ? "app" : "none");
+    }
+
+    /* ---------- Demandes directes (fenetres du systeme) ---------- */
+
+    private boolean notificationsEnabled() {
+        return NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
+    }
+
+    private void resolveGranted(PluginCall call, boolean granted) {
+        JSObject result = new JSObject();
+        result.put("granted", granted);
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void requestNotifications(PluginCall call) {
+        if (notificationsEnabled()) {
+            resolveGranted(call, true);
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
+            requestPermissionForAlias("notifications", call, "notificationsCallback");
+            return;
+        }
+        // Avant Android 13, ou deja refusees : seulement par les reglages.
+        Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+        intent.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+        tryStart(intent);
+        resolveGranted(call, false);
+    }
+
+    @PermissionCallback
+    private void notificationsCallback(PluginCall call) {
+        boolean granted = notificationsEnabled();
+        if (!granted) {
+            // Refus definitif (deux refus) : la fenetre ne s'affiche plus, on ouvre les reglages.
+            Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+            tryStart(intent);
+        }
+        resolveGranted(call, granted);
+    }
+
+    private boolean ignoringBattery() {
+        Context context = getContext();
+        PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+        return power != null && power.isIgnoringBatteryOptimizations(context.getPackageName());
+    }
+
+    @SuppressLint("BatteryLife")
+    @PluginMethod
+    public void requestBatteryExemption(PluginCall call) {
+        if (ignoringBattery()) {
+            resolveGranted(call, true);
+            return;
+        }
+        try {
+            Intent request = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            request.setData(Uri.parse("package:" + getContext().getPackageName()));
+            startActivityForResult(call, request, "batteryCallback");
+        } catch (Exception error) {
+            tryStart(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            resolveGranted(call, false);
+        }
+    }
+
+    @ActivityCallback
+    private void batteryCallback(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        resolveGranted(call, ignoringBattery());
     }
 }

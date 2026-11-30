@@ -136,3 +136,9 @@
 .notif-guide-message.error {
     color: rgb(var(--text-color-soft-error-alt));
 }
+
+/* APK : bouton "Tout configurer" au-dessus de la liste des reglages. */
+.notif-guide-setup-all {
+    width: 100%;
+    margin: 4px 0 10px;
+}
