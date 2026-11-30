@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Logo EDP (public/images/EDP-logo-black.svg) centre dans la zone sure de
-     l'icone adaptative (108 x 108), en degrade clair sur fond sombre. -->
+     l'icone adaptative (108 x 108), meme taille et memes couleurs que l'icone de la PWA
+     (public/images/EDP-logo-maskable-512.png). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -8,23 +9,23 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group
-        android:translateX="25.8"
-        android:translateY="27.35"
-        android:scaleX="0.62"
-        android:scaleY="0.62">
+        android:translateX="28.95"
+        android:translateY="30.1"
+        android:scaleX="0.556"
+        android:scaleY="0.556">
         <path android:pathData="M89.9985,24V0H31.9985C21.3319,0.833333 0,7.3 0,38.5C5.50049,26.5 17.499,24 21.4985,24H89.9985Z">
             <aapt:attr name="android:fillColor">
                 <gradient android:type="linear" android:startX="0" android:startY="18.58" android:endX="86.64" android:endY="18.58">
-                    <item android:offset="0" android:color="#FFF2F0FF" />
-                    <item android:offset="1" android:color="#FFB7A8FF" />
+                    <item android:offset="0" android:color="#FFB4C9FF" />
+                    <item android:offset="1" android:color="#FFC1B7FF" />
                 </gradient>
             </aapt:attr>
         </path>
         <path android:pathData="M90.0017,55V31.5H27.0016C-9.00047,31.5 -9.00055,86 27.0016,86H90.0017V62.5H27.0016C22.0011,62.5 22.0013,55 27.0016,55H90.0017Z">
             <aapt:attr name="android:fillColor">
                 <gradient android:type="linear" android:startX="0" android:startY="57.8" android:endX="86.64" android:endY="57.8">
-                    <item android:offset="0" android:color="#FFF2F0FF" />
-                    <item android:offset="1" android:color="#FFB7A8FF" />
+                    <item android:offset="0" android:color="#FFB4C9FF" />
+                    <item android:offset="1" android:color="#FFC1B7FF" />
                 </gradient>
             </aapt:attr>
         </path>
