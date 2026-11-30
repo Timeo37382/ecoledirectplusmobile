@@ -21,7 +21,8 @@ import { getGradeValue, calcAverage, findCategory, calcCategoryAverage, calcGene
 import { areOccurenciesEqual, createUserLists, encrypt, decrypt, getBrowser } from "./utils/utils";
 import { getCurrentSchoolYear } from "./utils/date";
 import { NOTIFICATION_TYPES, buildSnapshot, diffSnapshots, readSnapshot, writeSnapshot, readFeed, writeFeed, notifyEvents } from "./utils/notifications";
-import { isServerPushActiveFor } from "./utils/push";
+import { initNativePush, isServerPushActiveFor } from "./utils/push";
+import { syncNativeNotificationPermission } from "./utils/notifications";
 import { rememberDefaultSubjectColors } from "./utils/subjectColors";
 import { apiRoot, bodyContentType, isProxyTransport, setTransport, TRANSPORT, SESSION_IDENTITY, SESSION_IDENTITY_HEADER, MOBILE_API_VERSION, setSessionIdentity } from "./utils/api";
 import EdpuLogo from "./components/graphics/EdpuLogo";
@@ -3935,6 +3936,15 @@ export default function App({ edpFetch }) {
         };
         navigator.serviceWorker.addEventListener("message", onMessage);
         return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+    }, []);
+
+    // Appli Android (APK) : notification Firebase recue appli ouverte.
+    useEffect(() => {
+        initNativePush();
+        syncNativeNotificationPermission().catch(() => {});
+        const onNativePush = (event) => handlePushInAppRef.current?.(event.detail);
+        window.addEventListener("edp-native-push", onNativePush);
+        return () => window.removeEventListener("edp-native-push", onNativePush);
     }, []);
 
     useEffect(() => {

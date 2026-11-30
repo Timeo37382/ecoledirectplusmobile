@@ -5,6 +5,83 @@
 
 const ENDPOINT = "/edp-push";
 
+/* ---------- Appli Android (APK) : Firebase Cloud Messaging ----------
+ * Pas de Web Push dans l'APK : l'abonnement est { endpoint: "fcm:<jeton>" }
+ * (jeton Firebase de l'appareil), garde ici en local. Le serveur envoie via
+ * Firebase (api/push.js). Detection sans importer Capacitor (ce fichier est
+ * aussi charge par les tests Node). */
+const NATIVE_ENDPOINT_KEY = "edp-native-push-endpoint";
+
+function isNative() {
+    return Boolean(globalThis.window?.Capacitor?.isNativePlatform?.());
+}
+
+function nativeSubscription() {
+    const endpoint = globalThis.localStorage?.getItem(NATIVE_ENDPOINT_KEY);
+    if (!endpoint) return null;
+    return {
+        endpoint,
+        toJSON: () => ({ endpoint }),
+        unsubscribe: async () => {
+            globalThis.localStorage?.removeItem(NATIVE_ENDPOINT_KEY);
+            try {
+                const { PushNotifications } = await import("@capacitor/push-notifications");
+                await PushNotifications.unregister();
+            } catch {
+                // Rien a faire : le serveur a deja oublie l'appareil.
+            }
+            return true;
+        },
+    };
+}
+
+/** Jeton Firebase de l'appareil (15 s au plus). */
+async function nativePushToken() {
+    const { PushNotifications } = await import("@capacitor/push-notifications");
+    return new Promise((resolve, reject) => {
+        let handles = [];
+        const done = (callback) => {
+            clearTimeout(timer);
+            handles.forEach((handle) => handle.remove());
+            callback();
+        };
+        const timer = setTimeout(() => done(() => reject(new Error("Firebase ne répond pas : vérifie ta connexion et réessaie."))), 15000);
+        Promise.all([
+            PushNotifications.addListener("registration", (token) => done(() => resolve(token.value))),
+            PushNotifications.addListener("registrationError", () => done(() => reject(new Error("Inscription aux notifications impossible sur ce téléphone.")))),
+        ]).then((list) => {
+            handles = list;
+            return PushNotifications.register();
+        }).catch((error) => done(() => reject(error)));
+    });
+}
+
+/**
+ * APK : notification recue appli ouverte -> facon Xbox (evenement
+ * "edp-native-push", voir App.jsx) ; toucher une notification -> ouvre la
+ * bonne page. A appeler une fois au demarrage.
+ */
+export async function initNativePush() {
+    if (!isNative()) return;
+    try {
+        const { PushNotifications } = await import("@capacitor/push-notifications");
+        await PushNotifications.addListener("pushNotificationReceived", (notification) => {
+            window.dispatchEvent(new CustomEvent("edp-native-push", {
+                detail: { title: notification.title, body: notification.body, ...(notification.data ?? {}) },
+            }));
+        });
+        await PushNotifications.addListener("pushNotificationActionPerformed", (action) => {
+            const url = action.notification?.data?.url;
+            if (typeof url === "string" && url.startsWith("/")) {
+                window.history.pushState({}, "", url);
+                window.dispatchEvent(new PopStateEvent("popstate"));
+            }
+        });
+    } catch {
+        // Sans le module natif (ancienne APK) : rien.
+    }
+}
+
 function base64UrlToUint8Array(value) {
     const padding = "=".repeat((4 - (value.length % 4)) % 4);
     const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -12,6 +89,7 @@ function base64UrlToUint8Array(value) {
 }
 
 export function pushSupported() {
+    if (isNative()) return true;
     return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 
@@ -40,6 +118,7 @@ export async function isServerPushActiveFor(accountId) {
 }
 
 export async function getPushSubscription() {
+    if (isNative()) return nativeSubscription();
     const reg = await registration();
     return reg?.pushManager ? reg.pushManager.getSubscription() : null;
 }
@@ -66,6 +145,10 @@ export async function subscribePush({ credentials, account, accountIndex, types 
     if (!pushSupported()) throw new Error("Ce navigateur ne gère pas les notifications push.");
     if (!credentials?.username || !credentials?.password) {
         throw new Error("Identifiants indisponibles : déconnecte-toi puis reconnecte-toi, et réessaie.");
+    }
+    if (isNative()) {
+        await subscribeNativePush({ credentials, account, accountIndex, types });
+        return;
     }
     if (Notification.permission !== "granted") {
         const permission = await Notification.requestPermission();
@@ -101,6 +184,26 @@ export async function subscribePush({ credentials, account, accountIndex, types 
         await subscription.unsubscribe().catch(() => {});
         throw error;
     }
+    localStorage.setItem(PUSH_ACCOUNT_KEY, String(account.id));
+}
+
+async function subscribeNativePush({ credentials, account, accountIndex, types }) {
+    const { requestNotificationPermission } = await import("./notifications.js");
+    if (await requestNotificationPermission() !== "granted") {
+        throw new Error("Les notifications ne sont pas autorisées sur ce téléphone.");
+    }
+    const endpoint = `fcm:${await nativePushToken()}`;
+    await post("subscribe", {
+        subscription: { endpoint },
+        username: credentials.username,
+        password: credentials.password,
+        cn: credentials.cn ?? "",
+        cv: credentials.cv ?? "",
+        accountId: account.id,
+        accountIndex,
+        types,
+    });
+    localStorage.setItem(NATIVE_ENDPOINT_KEY, endpoint);
     localStorage.setItem(PUSH_ACCOUNT_KEY, String(account.id));
 }
 

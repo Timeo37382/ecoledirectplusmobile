@@ -289,17 +289,41 @@ export function writeFeed(accountId, feed) {
 
 /* ---------- Notifications systeme ---------- */
 
+// Appli Android (APK) : pas d'API Notification dans la page ; l'autorisation
+// passe par la fenetre du systeme (EdpDevicePlugin). Etat garde ici.
+const NATIVE_PERMISSION_KEY = "edp-native-notification-permission";
+
+function isNativeApp() {
+    return Boolean(globalThis.window?.Capacitor?.isNativePlatform?.());
+}
+
 export function notificationsSupported() {
-    return "Notification" in window;
+    return isNativeApp() || "Notification" in window;
 }
 
 export function notificationPermission() {
+    if (isNativeApp()) return localStorage.getItem(NATIVE_PERMISSION_KEY) ?? "default";
     return notificationsSupported() ? Notification.permission : "unsupported";
 }
 
 export async function requestNotificationPermission() {
+    if (isNativeApp()) {
+        const { EdpDevice } = await import("./native.js");
+        const result = await EdpDevice.requestNotifications().catch(() => ({ granted: false }));
+        const value = result?.granted ? "granted" : "denied";
+        localStorage.setItem(NATIVE_PERMISSION_KEY, value);
+        return value;
+    }
     if (!notificationsSupported()) return "unsupported";
     return Notification.requestPermission();
+}
+
+/** APK : relit l'autorisation reelle (reglages du telephone modifiables a tout moment). */
+export async function syncNativeNotificationPermission() {
+    if (!isNativeApp()) return;
+    const { nativeDeviceInfo } = await import("./native.js");
+    const info = await nativeDeviceInfo();
+    if (info) localStorage.setItem(NATIVE_PERMISSION_KEY, info.notificationsEnabled ? "granted" : "default");
 }
 
 async function showSystemNotification({ title, body, tag, url }) {

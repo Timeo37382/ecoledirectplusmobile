@@ -39,13 +39,17 @@
  *   authentification), identifiants et jetons sont effaces du serveur : il
  *   faut reactiver l'option. Un abonnement en pause est supprime apres 30 j.
  *
+ * Appli Android (APK) : abonnement { endpoint: "fcm:<jeton Firebase>" },
+ * envoye par Firebase Cloud Messaging (API v1) avec le compte de service
+ * FIREBASE_SERVICE_ACCOUNT (JSON, brut ou en base64).
+ *
  * Variables d'environnement : VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY,
  * PUSH_ENCRYPTION_KEY (32 octets en base64), PUSH_ADMIN_KEY et
  * PUSH_CHECK_SECRET (facultatifs), et la base Upstash deja utilisee par
  * /edp-prefs.
  */
 
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createSign, randomBytes } from "node:crypto";
 import webpush from "web-push";
 
 import { clientIp, isForeignOrigin, isRateLimited, safeErrorCode, secretMatches } from "./_lib/security.js";
@@ -284,8 +288,107 @@ function summarize(events) {
     ].filter(Boolean).join(", ");
 }
 
+/* ---------- Appli Android : Firebase Cloud Messaging ---------- */
+
+const FCM_PREFIX = "fcm:";
+let fcmAccess = null;
+
+export function isFcmEndpoint(endpoint) {
+    return typeof endpoint === "string" && endpoint.startsWith(FCM_PREFIX);
+}
+
+/** Fournisseur d'un abonnement, pour les statistiques (aucune donnee personnelle). */
+export function providerOf(endpoint) {
+    if (isFcmEndpoint(endpoint)) return "android-app";
+    try {
+        return new URL(endpoint).host;
+    } catch {
+        return "inconnu";
+    }
+}
+
+function fcmServiceAccount() {
+    const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
+    if (!raw) return null;
+    try {
+        const json = raw.trim().startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8");
+        const account = JSON.parse(json);
+        return account.client_email && account.private_key && account.project_id ? account : null;
+    } catch {
+        return null;
+    }
+}
+
+/** Jeton OAuth de Google pour FCM (JWT signe avec la cle du compte de service), garde 1 h. */
+async function fcmAccessToken(account) {
+    const now = Math.floor(Date.now() / 1000);
+    if (fcmAccess && fcmAccess.exp - 60 > now) return fcmAccess.token;
+    const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+    const unsigned = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({
+        iss: account.client_email,
+        scope: "https://www.googleapis.com/auth/firebase.messaging",
+        aud: "https://oauth2.googleapis.com/token",
+        iat: now,
+        exp: now + 3600,
+    })}`;
+    const signature = createSign("RSA-SHA256").update(unsigned).sign(account.private_key).toString("base64url");
+    const response = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${unsigned}.${signature}` }),
+    });
+    const data = await response.json().catch(() => null);
+    if (!data?.access_token) throw new Error("FCM_AUTH");
+    fcmAccess = { token: data.access_token, exp: now + (data.expires_in ?? 3600) };
+    return fcmAccess.token;
+}
+
+async function sendFcm(token, payload) {
+    const account = fcmServiceAccount();
+    if (!account) return "failed-fcm-config";
+    try {
+        const access = await fcmAccessToken(account);
+        const data = {};
+        for (const [name, value] of Object.entries({ url: payload.url, tag: payload.tag, type: payload.type, path: payload.path, title: payload.title, body: payload.body })) {
+            if (value !== undefined && value !== null) data[name] = String(value);
+        }
+        const message = {
+            token,
+            data,
+            notification: { title: payload.title || "EDP Mobile", body: payload.body || "" },
+            android: {
+                priority: "HIGH",
+                ttl: "43200s",
+                notification: {
+                    channel_id: "edp-nouveautes",
+                    icon: "ic_stat_edp",
+                    color: "#5B42F1",
+                    tag: payload.tag || undefined,
+                },
+            },
+        };
+        const response = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${access}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ message }),
+        });
+        if (response.ok) return "sent";
+        const error = await response.json().catch(() => null);
+        const code = error?.error?.details?.find((detail) => detail.errorCode)?.errorCode ?? error?.error?.status ?? "";
+        // Appli desinstallee ou jeton remplace : abonnement a supprimer.
+        if (response.status === 404 || code === "UNREGISTERED") return "gone";
+        if (code === "INVALID_ARGUMENT" && /registration token/i.test(error?.error?.message ?? "")) return "gone";
+        return `failed-fcm-${response.status}`;
+    } catch {
+        return "failed-fcm-network";
+    }
+}
+
 /** "sent", "gone" (abonnement expire, a supprimer) ou "failed-<code>". */
 async function sendPush(subscription, payload) {
+    if (isFcmEndpoint(subscription?.endpoint)) {
+        return sendFcm(subscription.endpoint.slice(FCM_PREFIX.length), payload);
+    }
     try {
         await webpush.sendNotification(subscription, JSON.stringify(payload), { TTL: 12 * 3600, urgency: "high" });
         return "sent";
@@ -475,6 +578,10 @@ function optionalCredential(value) {
 }
 
 export function validEndpoint(endpoint) {
+    if (isFcmEndpoint(endpoint)) {
+        // Jeton Firebase de l'appli Android.
+        return /^fcm:[A-Za-z0-9_:\-.]{20,4000}$/.test(endpoint);
+    }
     return typeof endpoint === "string" && /^https:\/\//.test(endpoint) && endpoint.length < 1000;
 }
 
@@ -483,6 +590,9 @@ function sanitizeTypes(types) {
 }
 
 function validSubscription(subscription) {
+    if (subscription && isFcmEndpoint(subscription.endpoint)) {
+        return validEndpoint(subscription.endpoint);
+    }
     return subscription
         && validEndpoint(subscription.endpoint)
         && typeof subscription.keys?.p256dh === "string"
@@ -558,7 +668,7 @@ export default async function handler(req, res) {
                 try {
                     const record = await readRecord(config, key, redisKey);
                     devices.push(record ? {
-                        provider: new URL(record.subscription.endpoint).host,
+                        provider: providerOf(record.subscription.endpoint),
                         createdAt: record.createdAt ? new Date(record.createdAt).toISOString() : null,
                         lastCheck: record.lastCheck ? new Date(record.lastCheck).toISOString() : null,
                         status: record.status ?? null,
@@ -594,11 +704,11 @@ export default async function handler(req, res) {
                     const record = await readRecord(config, key, redisKey);
                     if (!record) {
                         outcome = "missing";
-                    } else if (onlyProvider && new URL(record.subscription.endpoint).host !== onlyProvider) {
+                    } else if (onlyProvider && providerOf(record.subscription.endpoint) !== onlyProvider) {
                         outcome = "skipped";
                     } else {
                         devices.push({
-                            provider: new URL(record.subscription.endpoint).host,
+                            provider: providerOf(record.subscription.endpoint),
                             createdAt: record.createdAt ? new Date(record.createdAt).toISOString() : null,
                             lastCheck: record.lastCheck ? new Date(record.lastCheck).toISOString() : null,
                             status: record.status ?? null,
@@ -654,7 +764,8 @@ export default async function handler(req, res) {
             }
 
             const record = {
-                subscription,
+                // Appli Android : seulement l'adresse "fcm:<jeton>" (pas de cles web push).
+                subscription: isFcmEndpoint(subscription.endpoint) ? { endpoint: subscription.endpoint } : subscription,
                 username,
                 password,
                 cn: cn ?? "",
