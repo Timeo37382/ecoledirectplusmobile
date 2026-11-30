@@ -3,6 +3,10 @@ import { createRoot } from "react-dom/client"
 import DOMNotification from "./components/generic/PopUps/Notification";
 import App from "./App";
 import { getOS } from "./utils/utils";
+import { installIosTapFix } from "./utils/iosTapFix";
+
+// iPhone : un toucher net produit toujours un clic (voir utils/iosTapFix.js).
+installIosTapFix();
 
 // Appli Android (APK) : pas de zoom a deux doigts, comme une appli native.
 // (Le site dans un navigateur garde le zoom, utile pour l'accessibilite.)

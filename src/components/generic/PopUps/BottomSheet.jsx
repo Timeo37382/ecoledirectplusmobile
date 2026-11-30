@@ -310,7 +310,7 @@ export default function BottomSheet({ heading, children, onClose, resizingBreakp
                         <button id="close-button" onClick={handleClose}>✕</button>
                         {heading && <h1 id="bottom-sheet-heading">{heading}</h1>}
                     </div>
-                    <ScrollShadedDiv setRef={(ref) => { contentRef.current = ref.current }} id="bottom-sheet-content" onTouchStart={handleContentGrab} onTouchEnd={document.removeEventListener("touchmove", handleTouchMove)}>
+                    <ScrollShadedDiv setRef={(ref) => { contentRef.current = ref.current }} id="bottom-sheet-content" onTouchStart={handleContentGrab} onTouchEnd={() => document.removeEventListener("touchmove", handleTouchMove)}>
                         {children}
                     </ScrollShadedDiv>
                 </div>
