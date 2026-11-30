@@ -1,11 +1,19 @@
 package plus.ecoledirecte.mobile;
 
+import android.Manifest;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.os.Build;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.webkit.PermissionRequest;
+
+import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebChromeClient;
+
+import java.util.Arrays;
 
 public class MainActivity extends BridgeActivity {
 
@@ -21,6 +29,23 @@ public class MainActivity extends BridgeActivity {
         // pouvoir demarrer sans toucher.
         if (getBridge() != null && getBridge().getWebView() != null) {
             getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
+            // Camera de la page (lecteur de QR) : l'autorisation de la WebView
+            // passait par un lanceur de Capacitor qui pouvait rester sans
+            // reponse ("Ouverture de la camera..." sans fin). Si Android a deja
+            // donne l'acces camera a l'appli, on l'accorde directement a la page.
+            getBridge().getWebView().setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
+                @Override
+                public void onPermissionRequest(final PermissionRequest request) {
+                    boolean camera = Arrays.asList(request.getResources()).contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+                    boolean audio = Arrays.asList(request.getResources()).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+                    boolean granted = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+                    if (camera && !audio && granted) {
+                        runOnUiThread(() -> request.grant(new String[] { PermissionRequest.RESOURCE_VIDEO_CAPTURE }));
+                        return;
+                    }
+                    super.onPermissionRequest(request);
+                }
+            });
         }
         createNotificationChannel();
     }
