@@ -61,7 +61,8 @@ import java.util.Locale;
 @CapacitorPlugin(
     name = "EdpDevice",
     permissions = {
-        @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS })
+        @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS }),
+        @Permission(alias = "camera", strings = { Manifest.permission.CAMERA })
     }
 )
 public class EdpDevicePlugin extends Plugin {
@@ -380,5 +381,26 @@ public class EdpDevicePlugin extends Plugin {
         }
         if (target.exists()) target.delete();
         if (!partial.renameTo(target)) throw new Exception("fichier");
+    }
+
+    /* ---------- Appareil photo (lecteur de QR des Amis) ---------- */
+
+    /**
+     * Demande l'autorisation Appareil photo avant que la page ouvre la camera
+     * (sinon la demande de la WebView pouvait rester sans reponse).
+     * Resout { granted }.
+     */
+    @PluginMethod
+    public void requestCamera(PluginCall call) {
+        if (getPermissionState("camera") == PermissionState.GRANTED) {
+            resolveGranted(call, true);
+            return;
+        }
+        requestPermissionForAlias("camera", call, "cameraCallback");
+    }
+
+    @PermissionCallback
+    private void cameraCallback(PluginCall call) {
+        resolveGranted(call, getPermissionState("camera") == PermissionState.GRANTED);
     }
 }

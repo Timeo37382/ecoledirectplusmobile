@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { EdpDevice, isNativeApp } from "../../../utils/native";
+
 /**
  * Lecteur de QR code plein ecran (camera arriere).
  * - BarcodeDetector quand le navigateur l'a (Chrome / Android, l'APK) ;
@@ -16,6 +18,7 @@ export default function QrScanner({ onResult, onClose }) {
     const [needsTap, setNeedsTap] = useState(false);
     // Etat de la camera affiche en petit (pour comprendre un ecran noir).
     const [status, setStatus] = useState("Ouverture de la caméra…");
+    const [denied, setDenied] = useState(false);
 
     // Secours : une photo du QR prise avec l'appareil photo du telephone.
     async function decodePhoto(file) {
@@ -64,10 +67,29 @@ export default function QrScanner({ onResult, onClose }) {
         (async () => {
             try {
                 if (!navigator.mediaDevices?.getUserMedia) throw new Error("unsupported");
-                stream = await navigator.mediaDevices.getUserMedia({
-                    video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-                    audio: false,
-                });
+                // APK : l'autorisation Android d'abord (fenetre du systeme).
+                if (isNativeApp() && typeof EdpDevice.requestCamera === "function") {
+                    setStatus("Autorisation de l'appareil photo…");
+                    const permission = await EdpDevice.requestCamera().catch(() => null);
+                    if (permission && !permission.granted) {
+                        const denied = new Error("denied");
+                        denied.name = "NotAllowedError";
+                        throw denied;
+                    }
+                }
+                setStatus("Ouverture de la caméra…");
+                // Si la camera ne repond pas, on le dit au lieu d'attendre indefiniment.
+                stream = await Promise.race([
+                    navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+                        audio: false,
+                    }),
+                    new Promise((_, reject) => setTimeout(() => {
+                        const timeout = new Error("timeout");
+                        timeout.name = "TimeoutError";
+                        reject(timeout);
+                    }, 10000)),
+                ]);
                 if (stopped) return stop();
                 const video = videoRef.current;
                 video.muted = true;
@@ -127,9 +149,13 @@ export default function QrScanner({ onResult, onClose }) {
                 };
                 loop();
             } catch (failure) {
+                setStatus("");
                 setError(failure?.name === "NotAllowedError"
-                    ? "Autorise l'appareil photo pour scanner un QR code."
-                    : "Impossible d'ouvrir l'appareil photo sur cet appareil.");
+                    ? "Autorise l'appareil photo pour EDP Mobile, ou prends une photo du QR code."
+                    : failure?.name === "TimeoutError"
+                        ? "La caméra ne répond pas : prends plutôt une photo du QR code."
+                        : "Impossible d'ouvrir l'appareil photo ici : prends plutôt une photo du QR code.");
+                setDenied(failure?.name === "NotAllowedError" || failure?.name === "TimeoutError");
             }
         })();
 
@@ -152,6 +178,11 @@ export default function QrScanner({ onResult, onClose }) {
                 </button>
             )}
             <p className="fr-scanner-hint">{error || "Vise le QR code de ton ami"}</p>
+            {denied && isNativeApp() && (
+                <button type="button" className="fr-scanner-start" onClick={() => EdpDevice.openAppSettings().catch(() => {})}>
+                    Autoriser dans les réglages
+                </button>
+            )}
             <label className="fr-scanner-photo">
                 <input type="file" accept="image/*" capture="environment" hidden onChange={(event) => decodePhoto(event.target.files?.[0])} />
                 Ou prendre une photo du QR code
