@@ -21,6 +21,9 @@
  *   POST ?action=publish  { timetable?, grades? }
  *        apercu de ce que je partage, envoye par mon appli (seulement les
  *        parties que j'ai choisi de partager ; le reste est ignore)
+ *   POST ?action=device   { endpoint }      cet appareil recoit les notifications des
+ *        Amis (demande recue, demande acceptee) ; il doit deja etre abonne aux
+ *        notifications EDP pour ce meme compte
  *   GET  ?action=friend&userId=X            ce que cet ami partage (amis seulement),
  *        avec nos cours en commun marques
  *   POST ?action=delete                     supprime le profil et ses liens
@@ -40,6 +43,7 @@
 import { createHash, randomBytes, randomInt } from "node:crypto";
 
 import { clientIp, hashedId, isForeignOrigin, isRateLimited, redisCommand, redisConfig, safeErrorCode } from "./_lib/security.js";
+import { notifySubscriber, pushSubscriberKey, readSubscriberAccount } from "./push.js";
 
 const ED_ORIGIN = "https://api.ecoledirecte.com";
 const WEB_HEADERS = {
@@ -59,7 +63,10 @@ const DEFAULT_SHARE = { timetable: true, grades: false };
 
 const REGISTER_LIMIT = { limit: 20, windowS: 10 * 60 };
 const REQUEST_LIMIT = { limit: 30, windowS: 10 * 60 };
-const READ_LIMIT = { limit: 240, windowS: 10 * 60 };
+// Par adresse : large (tout un lycee peut partager la meme) ; par utilisateur : la page
+// Amis s'actualise toute seule toutes les 15 s.
+const READ_LIMIT_IP = { limit: 2000, windowS: 10 * 60 };
+const READ_LIMIT_USER = { limit: 300, windowS: 10 * 60 };
 
 const NAME_PATTERN = /^[\p{L}][\p{L}' -]{0,29} \p{Lu}\.$/u;
 
@@ -72,7 +79,10 @@ const keys = {
     incoming: (id) => `${PREFIX}in:${id}`,
     outgoing: (id) => `${PREFIX}out:${id}`,
     snapshot: (id) => `${PREFIX}snap:${id}`,
+    devices: (id) => `${PREFIX}dev:${id}`,
 };
+
+const MAX_DEVICES = 8;
 
 const SNAPSHOT_TTL_S = 30 * 86_400;
 const SHARE_PARTS = ["timetable", "grades"];
@@ -165,10 +175,35 @@ async function writeSnapshot(config, id, snapshot) {
     }
 }
 
+/** "Physique-Chimie" == "PHYSIQUE CHIMIE" == "physique chimie." */
+export function subjectKey(subject) {
+    return String(subject ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
 const shareOf = (user) => ({
     timetable: user.share?.timetable ?? DEFAULT_SHARE.timetable,
     grades: user.share?.grades ?? DEFAULT_SHARE.grades,
 });
+
+/** Notification aux appareils d'un utilisateur (sans jamais faire echouer la requete). */
+async function notifyUser(config, id, { title, body, tag }) {
+    try {
+        const devices = (await redisCommand(config, ["SMEMBERS", keys.devices(id)])) ?? [];
+        await Promise.all(devices.map(async (device) => {
+            const result = await notifySubscriber(device, (record) => ({
+                title,
+                body,
+                tag,
+                url: `/app/${record.accountIndex ?? 0}/friends`,
+                type: "friends",
+                path: "friends",
+            }));
+            if (result === "missing" || result === "gone") await redisCommand(config, ["SREM", keys.devices(id), device]);
+        }));
+    } catch (error) {
+        console.error("Notification amis:", safeErrorCode(error));
+    }
+}
 
 async function readBody(req) {
     if (req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body)) return req.body;
@@ -330,12 +365,15 @@ export default async function handler(req, res) {
             return res.status(200).json({ code: 200, session: secret, token: newToken, ...(await mePayload(config, id, user)) });
         }
 
-        if (await isRateLimited(redisCommand, config, "friends-read", ip, READ_LIMIT.limit, READ_LIMIT.windowS)) {
+        if (await isRateLimited(redisCommand, config, "friends-read", ip, READ_LIMIT_IP.limit, READ_LIMIT_IP.windowS)) {
             return res.status(429).json({ code: 429, message: "Trop de requêtes. Réessaie plus tard." });
         }
         const me = await sessionUser(config, req);
         if (!me) {
             return res.status(401).json({ code: 401, message: "Session amis expirée." });
+        }
+        if (await isRateLimited(redisCommand, config, "friends-user", me.id, READ_LIMIT_USER.limit, READ_LIMIT_USER.windowS)) {
+            return res.status(429).json({ code: 429, message: "Trop de requêtes. Réessaie plus tard." });
         }
 
         if (action === "me") {
@@ -359,7 +397,7 @@ export default async function handler(req, res) {
             // Cours en commun : meme jour, meme heure, meme matiere dans mon
             // propre emploi du temps (si je partage aussi le mien).
             if (payload.timetable && mine.timetable) {
-                const slot = (course) => `${course.date} ${course.start} ${course.subject.toLowerCase()}`;
+                const slot = (course) => `${course.date} ${course.start} ${subjectKey(course.subject)}`;
                 const own = new Set(mine.timetable.data.filter((course) => !course.cancelled).map(slot));
                 payload.timetable.data = payload.timetable.data.map((course) => (
                     !course.cancelled && own.has(slot(course)) ? { ...course, common: true } : course
@@ -388,6 +426,7 @@ export default async function handler(req, res) {
             // L'autre m'a deja demande : on devient amis directement.
             if (await redisCommand(config, ["SISMEMBER", keys.incoming(me.id), target])) {
                 await link(config, me.id, target);
+                await notifyUser(config, target, { title: "Demande acceptée 🎉", body: `${me.user.name} est maintenant ton ami.`, tag: `friends-ok-${me.id}` });
                 return res.status(200).json({ code: 200, status: "friends", ...(await mePayload(config, me.id, me.user)) });
             }
             const [friendCount, pending] = await Promise.all([
@@ -397,10 +436,14 @@ export default async function handler(req, res) {
             if (Number(friendCount) >= MAX_FRIENDS || Number(pending) >= MAX_PENDING) {
                 return res.status(409).json({ code: 409, message: "Trop d'amis ou de demandes en attente." });
             }
+            const already = await redisCommand(config, ["SISMEMBER", keys.outgoing(me.id), target]);
             await Promise.all([
                 redisCommand(config, ["SADD", keys.outgoing(me.id), target]),
                 redisCommand(config, ["SADD", keys.incoming(target), me.id]),
             ]);
+            if (!already) {
+                await notifyUser(config, target, { title: "Nouvelle demande d'ami", body: `${me.user.name} veut t'ajouter en ami.`, tag: `friends-req-${me.id}` });
+            }
             return res.status(200).json({ code: 200, status: "requested", ...(await mePayload(config, me.id, me.user)) });
         }
 
@@ -411,6 +454,7 @@ export default async function handler(req, res) {
                 const asked = await redisCommand(config, ["SISMEMBER", keys.incoming(me.id), other]);
                 if (!asked) return res.status(404).json({ code: 404, message: "Demande introuvable." });
                 await link(config, me.id, other);
+                await notifyUser(config, other, { title: "Demande acceptée 🎉", body: `${me.user.name} a accepté ta demande d'ami.`, tag: `friends-ok-${me.id}` });
             } else {
                 await unlink(config, me.id, other);
             }
@@ -455,6 +499,23 @@ export default async function handler(req, res) {
             return res.status(200).json({ code: 200, share });
         }
 
+        if (action === "device") {
+            const endpoint = String(body?.endpoint ?? "");
+            if (!endpoint || endpoint.length > 2048) return res.status(400).json({ code: 400, message: "Demande incomplète." });
+            const device = pushSubscriberKey(endpoint);
+            const subscriber = await readSubscriberAccount(device);
+            if (!subscriber) return res.status(404).json({ code: 404, message: "Notifications non activées sur cet appareil." });
+            // L'abonnement doit suivre ce meme compte EcoleDirecte.
+            const owner = await redisCommand(config, ["GET", keys.account(hashedId(config, `friends:${subscriber.accountId}`))]);
+            if (owner !== me.id) return res.status(403).json({ code: 403, message: "Cet appareil suit un autre compte." });
+            const count = Number(await redisCommand(config, ["SCARD", keys.devices(me.id)]));
+            if (count >= MAX_DEVICES && !(await redisCommand(config, ["SISMEMBER", keys.devices(me.id), device]))) {
+                return res.status(409).json({ code: 409, message: "Trop d'appareils." });
+            }
+            await redisCommand(config, ["SADD", keys.devices(me.id), device]);
+            return res.status(200).json({ code: 200 });
+        }
+
         if (action === "new-code") {
             await assignNewCode(config, me.id, me.user);
             await writeUser(config, me.id, me.user);
@@ -471,7 +532,7 @@ export default async function handler(req, res) {
                 await unlink(config, me.id, other);
             }
             await Promise.all([
-                redisCommand(config, ["DEL", keys.user(me.id), keys.friends(me.id), keys.incoming(me.id), keys.outgoing(me.id), keys.snapshot(me.id)]),
+                redisCommand(config, ["DEL", keys.user(me.id), keys.friends(me.id), keys.incoming(me.id), keys.outgoing(me.id), keys.snapshot(me.id), keys.devices(me.id)]),
                 me.user.code ? redisCommand(config, ["DEL", keys.code(me.user.code)]) : null,
             ]);
             return res.status(200).json({ code: 200, deleted: true });

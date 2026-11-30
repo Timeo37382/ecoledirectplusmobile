@@ -30,6 +30,13 @@ function QrCode({ text }) {
     return <div className="fr-qr" aria-label="QR code de ton invitation" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
+/** Code tape : "abcd2345" -> "ABCD-2345". Un lien colle reste tel quel. */
+function formatCodeInput(value) {
+    if (/[:/?=.]/.test(value)) return value.trim();
+    const raw = value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    return raw.length > 4 ? `${raw.slice(0, 4)}-${raw.slice(4)}` : raw;
+}
+
 function ScanIcon() {
     return (
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true">
@@ -62,6 +69,10 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
     const [openFriend, setOpenFriend] = useState(null);
     const [scanning, setScanning] = useState(false);
     const inviteHandled = useRef(false);
+    const dataRef = useRef(null);
+    const busyRef = useRef("");
+    dataRef.current = data;
+    busyRef.current = busy;
 
     // Partage choisi, garde sur l'appareil : App.jsx publie l'apercu en consequence.
     const announceShare = (result, force = false) => {
@@ -92,6 +103,35 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
             setData(result);
             announceShare(result);
         }).catch((failure) => setError(failure.message));
+    }, [client, isLoggedIn]);
+
+    // Demandes a jour sans recharger : toutes les 15 s quand la page est
+    // visible, au retour dans l'appli et a chaque notification Amis.
+    useEffect(() => {
+        if (!client || !isLoggedIn) return undefined;
+        let stopped = false;
+        const refresh = () => {
+            if (document.visibilityState !== "visible" || busyRef.current || !dataRef.current) return;
+            client.me().then((result) => {
+                if (stopped || busyRef.current) return;
+                const before = dataRef.current;
+                const waiting = new Set((before?.outgoing ?? []).map((person) => person.userId));
+                const accepted = result.friends.filter((person) => waiting.has(person.userId));
+                if (accepted.length > 0) {
+                    setMessage({ ok: true, text: `${accepted.map((person) => person.name).join(", ")} ${accepted.length > 1 ? "ont" : "a"} accepté ta demande 🎉` });
+                }
+                setData(result);
+            }).catch(() => {});
+        };
+        const timer = setInterval(refresh, 15000);
+        document.addEventListener("visibilitychange", refresh);
+        window.addEventListener("edp-friends-changed", refresh);
+        return () => {
+            stopped = true;
+            clearInterval(timer);
+            document.removeEventListener("visibilitychange", refresh);
+            window.removeEventListener("edp-friends-changed", refresh);
+        };
     }, [client, isLoggedIn]);
 
     // Lien d'invitation : /app/friends?ami=CODE -> demande envoyee.
@@ -260,8 +300,9 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                                 <input
                                     className="fr-input"
                                     value={codeInput}
-                                    onChange={(event) => setCodeInput(event.target.value.toUpperCase())}
-                                    placeholder="Code ami"
+                                    onChange={(event) => setCodeInput(formatCodeInput(event.target.value))}
+                                    placeholder="Code ami (ABCD-2345)"
+                                    aria-label="Code ami"
                                     autoCapitalize="characters"
                                     autoComplete="off"
                                     spellCheck={false}

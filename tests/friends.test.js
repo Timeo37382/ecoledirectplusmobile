@@ -10,7 +10,7 @@
 import { afterEach, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-import friendsHandler, { normalizeCode, sanitizeSnapshot, validDisplayName } from "../api/friends.js";
+import friendsHandler, { normalizeCode, sanitizeSnapshot, subjectKey, validDisplayName } from "../api/friends.js";
 
 const REDIS_URL = "https://fake-redis.test";
 const realFetch = globalThis.fetch;
@@ -252,6 +252,18 @@ describe("amis : partage", () => {
         await call("settings", { headers: { "x-edp-friends": a.session }, body: { share: { timetable: true, grades: false } } });
         const again = await call("friend", { method: "GET", headers: { "x-edp-friends": b.session }, query: { userId: a.profile.userId } });
         assert.equal(again.payload.timetable, undefined);
+    });
+
+    test("matieres comparees sans accents ni ponctuation", () => {
+        assert.equal(subjectKey("Physique-Chimie"), subjectKey("PHYSIQUE CHIMIE"));
+        assert.equal(subjectKey("Éducation musicale"), subjectKey("EDUCATION MUSICALE."));
+        assert.notEqual(subjectKey("Maths"), subjectKey("SVT"));
+    });
+
+    test("appareil pour les notifications : refuse s'il n'est pas abonne", async () => {
+        const a = await register("1001", "Tim C.");
+        const res = await call("device", { headers: { "x-edp-friends": a.session }, body: { endpoint: "https://push.example/abc" } });
+        assert.equal(res.statusCode, 404);
     });
 
     test("un inconnu ne peut pas lire l'apercu", async () => {

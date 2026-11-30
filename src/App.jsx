@@ -24,7 +24,7 @@ import { NOTIFICATION_TYPES, buildSnapshot, diffSnapshots, readSnapshot, writeSn
 import { initNativePush, isServerPushActiveFor, kickServerCheckIfStale } from "./utils/push";
 import { syncNativeNotificationPermission } from "./utils/notifications";
 import { rememberDefaultSubjectColors } from "./utils/subjectColors";
-import { shareGradesWithFriends, shareTimetableWithFriends } from "./utils/friendsShare";
+import { registerFriendsDevice, shareGradesWithFriends, shareTimetableWithFriends } from "./utils/friendsShare";
 import { apiRoot, bodyContentType, isProxyTransport, setTransport, TRANSPORT, SESSION_IDENTITY, SESSION_IDENTITY_HEADER, MOBILE_API_VERSION, setSessionIdentity } from "./utils/api";
 import EdpuLogo from "./components/graphics/EdpuLogo";
 import { tr } from "date-fns/locale";
@@ -3538,23 +3538,32 @@ export default function App({ edpFetch }) {
             const { fetchTimetable: fetchNow, session, sortedGrades, activePeriod } = friendsShareRefs.current;
             shareTimetableWithFriends(account, session, ({ startDate, endDate }) => fetchNow({ startDate, endDate }), { force }).catch(() => {});
             if (sortedGrades) shareGradesWithFriends(account, session, sortedGrades, activePeriod, { force }).catch(() => {});
+            registerFriendsDevice(account, session).catch(() => {});
         };
         window.addEventListener("edp-friends-share", onShareChange);
         return () => window.removeEventListener("edp-friends-share", onShareChange);
     }, [isLoggedIn, activeAccount]);
 
-    // Emploi du temps et devoirs : peu apres la connexion (au plus toutes les 2 h).
+    // Emploi du temps : peu apres la connexion et au retour dans l'appli
+    // (au plus toutes les 2 h). Et cet appareil recoit les notifications Amis.
     useEffect(() => {
         const account = accountsListState[activeAccount];
         if (!isLoggedIn || !account) return undefined;
         const controller = new AbortController();
-        const timer = setTimeout(() => {
+        const sync = () => {
             const { fetchTimetable: fetchNow, session } = friendsShareRefs.current;
             shareTimetableWithFriends(account, session, ({ startDate, endDate }) => fetchNow({ startDate, endDate, controller }))
                 .catch(() => {});
-        }, 6000);
+            registerFriendsDevice(account, session).catch(() => {});
+        };
+        const timer = setTimeout(sync, 6000);
+        const onVisible = () => {
+            if (document.visibilityState === "visible") sync();
+        };
+        document.addEventListener("visibilitychange", onVisible);
         return () => {
             clearTimeout(timer);
+            document.removeEventListener("visibilitychange", onVisible);
             controller.abort();
         };
     }, [isLoggedIn, activeAccount]);
@@ -3976,6 +3985,12 @@ export default function App({ edpFetch }) {
                 badge: "/images/EDP-notification-badge.png",
                 data: { url: url || "/" },
             })).catch(() => {});
+            return;
+        }
+        if (event.type === "friends") {
+            // Amis (demande recue / acceptee) : animation, et la page Amis se met a jour.
+            window.dispatchEvent(new CustomEvent("edp-island-preview", { detail: [event] }));
+            window.dispatchEvent(new CustomEvent("edp-friends-changed"));
             return;
         }
         if (event.type === "test" || event.type === "summary") {

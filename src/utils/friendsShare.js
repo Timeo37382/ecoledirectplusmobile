@@ -1,4 +1,5 @@
 import { friendsClient, hasFriendsSession } from "./friends";
+import { getPushSubscription, isServerPushActiveFor } from "./push";
 
 /**
  * Amis : apercu de ce que l'on partage (serveur : api/friends.js, action
@@ -123,4 +124,19 @@ export async function shareGradesWithFriends(account, session, sortedGrades, act
     if (!share?.grades) return;
     const grades = gradesForFriends(sortedGrades, activePeriod);
     if (grades) await publish(account, session, "grades", grades, force);
+}
+
+/**
+ * Notifications des Amis (demande recue / acceptee) : envoyees aux appareils
+ * deja abonnes aux notifications EDP de ce compte. Enregistre cet appareil
+ * une fois (et de nouveau si son abonnement change).
+ */
+export async function registerFriendsDevice(account, session) {
+    if (!canShare(account) || !(await isServerPushActiveFor(account.id))) return;
+    const endpoint = (await getPushSubscription())?.endpoint;
+    if (!endpoint) return;
+    const storageKey = `edp-friends-device-${account.id}`;
+    if (localStorage.getItem(storageKey) === endpoint) return;
+    await friendsClient(account, session).device(endpoint);
+    localStorage.setItem(storageKey, endpoint);
 }

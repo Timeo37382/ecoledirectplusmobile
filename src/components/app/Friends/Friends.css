@@ -726,3 +726,36 @@ body:has(#friends) {
     background: rgb(var(--text-color-soft-error-alt));
     color: white;
 }
+
+/* - - - Fiche : poignee, glisser, fermeture - - - */
+.fr-sheet {
+    position: relative;
+    transition: translate .25s var(--timing-function-spring-effect);
+    touch-action: pan-y;
+}
+
+.fr-sheet-handle {
+    display: block;
+    flex: 0 0 auto;
+    width: 42px;
+    height: 5px;
+    margin: -8px auto 10px;
+    border-radius: 999px;
+    background: rgba(var(--text-color-main), .2);
+}
+
+.fr-sheet-backdrop.closing {
+    animation: fr-fade-out .23s ease forwards;
+}
+
+.fr-sheet.closing {
+    animation: fr-sheet-out .23s ease-in forwards;
+}
+
+@keyframes fr-fade-out {
+    to { opacity: 0; }
+}
+
+@keyframes fr-sheet-out {
+    to { translate: 0 100%; }
+}

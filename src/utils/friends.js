@@ -97,6 +97,7 @@ export function friendsClient(account, session) {
         settings: (share) => authed("settings", { body: { share } }),
         newCode: () => authed("new-code"),
         publish: (parts) => authed("publish", { body: parts }),
+        device: (endpoint) => authed("device", { body: { endpoint } }),
         friend: (userId) => authed(`friend&userId=${encodeURIComponent(userId)}`, { method: "GET" }),
         deleteProfile: async () => {
             const data = await authed("delete");

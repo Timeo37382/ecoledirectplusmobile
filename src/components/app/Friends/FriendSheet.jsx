@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { differenceInCalendarDays, format, formatDistanceToNowStrict, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 
@@ -113,6 +113,43 @@ export default function FriendSheet({ friend, client, busy, onRemove, onClose })
     const [data, setData] = useState(null);
     const [error, setError] = useState("");
     const [confirmRemove, setConfirmRemove] = useState(false);
+    const [closing, setClosing] = useState(false);
+    const sheetRef = useRef(null);
+    const contentRef = useRef(null);
+    const drag = useRef(null);
+
+    const close = () => {
+        if (closing) return;
+        setClosing(true);
+        setTimeout(onClose, 230);
+    };
+
+    // Glisser la fiche vers le bas pour la fermer (depuis le haut de la fiche,
+    // ou depuis le contenu quand il est deja tout en haut).
+    const onTouchStart = (event) => {
+        if (contentRef.current?.contains(event.target) && contentRef.current.scrollTop > 0) return;
+        drag.current = { y: event.touches[0].clientY, dy: 0, at: Date.now() };
+    };
+    const onTouchMove = (event) => {
+        if (!drag.current) return;
+        const dy = Math.max(0, event.touches[0].clientY - drag.current.y);
+        drag.current.dy = dy;
+        if (sheetRef.current) {
+            sheetRef.current.style.transition = "none";
+            sheetRef.current.style.translate = `0 ${dy}px`;
+        }
+    };
+    const onTouchEnd = () => {
+        if (!drag.current) return;
+        const { dy, at } = drag.current;
+        drag.current = null;
+        const fast = dy > 40 && dy / Math.max(1, Date.now() - at) > 0.5;
+        if (sheetRef.current) {
+            sheetRef.current.style.transition = "";
+            sheetRef.current.style.translate = "";
+        }
+        if (dy > 120 || fast) close();
+    };
 
     useEffect(() => {
         let cancelled = false;
@@ -128,15 +165,26 @@ export default function FriendSheet({ friend, client, busy, onRemove, onClose })
     ].filter(Boolean) : [];
 
     return (
-        <div className="fr-sheet-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-            <section className="fr-sheet" role="dialog" aria-modal="true" aria-labelledby="fr-sheet-title">
+        <div className={`fr-sheet-backdrop${closing ? " closing" : ""}`} onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
+            <section
+                ref={sheetRef}
+                className={`fr-sheet${closing ? " closing" : ""}`}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="fr-sheet-title"
+                onTouchStart={onTouchStart}
+                onTouchMove={onTouchMove}
+                onTouchEnd={onTouchEnd}
+                onTouchCancel={onTouchEnd}
+            >
+                <span className="fr-sheet-handle" aria-hidden="true" />
                 <header className="fr-sheet-header">
                     <span className="fr-avatar" aria-hidden="true">{initials(friend.name)}</span>
                     <h2 id="fr-sheet-title">{friend.name}</h2>
-                    <button type="button" className="fr-sheet-close" onClick={onClose} aria-label="Fermer">✕</button>
+                    <button type="button" className="fr-sheet-close" onClick={close} aria-label="Fermer">✕</button>
                 </header>
 
-                <div className="fr-sheet-content">
+                <div className="fr-sheet-content" ref={contentRef}>
                     {error && <p className="fr-message error">{error}</p>}
                     {!data && !error && (
                         <>
@@ -153,7 +201,7 @@ export default function FriendSheet({ friend, client, busy, onRemove, onClose })
                                 {title}
                                 {part?.at && <small>{updatedLabel(part.at)}</small>}
                             </h3>
-                            {part ? <Component part={part} /> : <p className="fr-empty">Pas encore reçu : {friend.name} doit ouvrir EDP Mobile.</p>}
+                            {part ? <Component part={part} /> : <p className="fr-empty">Rien reçu pour l'instant : {friend.name} doit avoir la dernière version d'EDP Mobile et l'ouvrir une fois.</p>}
                         </section>
                     ))}
 

@@ -623,6 +623,36 @@ function validSubscription(subscription) {
         && subscription.keys.auth.length < 100;
 }
 
+/* ---------- Pour les autres fonctions (Amis) ---------- */
+
+export function pushSubscriberKey(endpoint) {
+    return subscriberKey(endpoint);
+}
+
+/** Compte suivi par un abonnement : { accountId, accountIndex } ou null. */
+export async function readSubscriberAccount(redisKey) {
+    const config = redisConfig();
+    const key = encryptionKey();
+    if (!config || !key || !/^edp:push:sub:[0-9a-f]{64}$/.test(String(redisKey))) return null;
+    const record = await readRecord(config, key, redisKey);
+    return record?.subscription ? { accountId: String(record.accountId ?? ""), accountIndex: record.accountIndex ?? 0 } : null;
+}
+
+/**
+ * Envoie une notification a un abonne. payloadFor(record) construit le
+ * contenu. "sent", "missing" (plus abonne), "gone" ou "failed-<code>".
+ */
+export async function notifySubscriber(redisKey, payloadFor) {
+    const config = redisConfig();
+    const key = encryptionKey();
+    if (!config || !key) return "failed-config";
+    if (!/^edp:push:sub:[0-9a-f]{64}$/.test(String(redisKey))) return "missing";
+    const record = await readRecord(config, key, redisKey);
+    if (!record?.subscription) return "missing";
+    if (!isFcmEndpoint(record.subscription.endpoint) && !setupWebPush()) return "failed-config";
+    return sendPush(record.subscription, payloadFor(record));
+}
+
 export default async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store");
     const action = String(req.query?.action ?? "");
