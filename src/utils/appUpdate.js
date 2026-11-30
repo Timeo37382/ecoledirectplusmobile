@@ -11,7 +11,7 @@ import { EdpDevice, isNativeApp } from "./native";
 
 const REPOSITORY = "Timeo37382/ecoledirectplusmobile";
 const CACHE_KEY = "edp-apk-latest-release";
-const CACHE_MS = 3 * 3600_000; // GitHub limite les requetes sans compte
+const CACHE_MS = 30 * 60_000; // GitHub limite les requetes sans compte (60 / h par adresse)
 const SNOOZE_KEY = "edp-apk-update-snooze";
 const SNOOZE_MS = 24 * 3600_000;
 
