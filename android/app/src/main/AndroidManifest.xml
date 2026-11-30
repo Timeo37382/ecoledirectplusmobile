@@ -54,6 +54,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Bouton "ne pas optimiser la batterie" du guide des notifications. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Mise a jour de l'appli depuis les releases GitHub (installateur d'Android). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Lister les ecrans "demarrage automatique" des marques (Android 11+). -->
     <queries>
         <package android:name="com.miui.securitycenter" />

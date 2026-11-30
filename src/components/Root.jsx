@@ -7,6 +7,7 @@ import WelcomePopUp from "./generic/WelcomePopUp";
 import WhatsNew, { WHATS_NEW_VERSION } from "./generic/WhatsNew";
 import ProxyErrorNotification from "./Errors/ProxyErrorNotification";
 import InstallAppPopUp from "./generic/PopUps/InstallAppPopUp";
+import AppUpdatePrompt from "./generic/PopUps/AppUpdatePrompt";
 
 import { useCreateNotification } from "./generic/PopUps/Notification";
 import A2FLogin from "./Login/A2FLogin";
@@ -485,6 +486,8 @@ export default function Root({ currentEDPVersion, token, accountsList, fakeLogin
             {/* Telephone et ordinateur, sur toutes les pages : proposer
                 d'installer l'app. Attend que les autres pop-ups soient fermees. */}
             <InstallAppPopUp blocked={(popUp !== false && popUp !== undefined && popUp !== null) || showWhatsNew} />
+            {/* Appli Android : nouvelle version de l'APK disponible. */}
+            {window.Capacitor?.isNativePlatform?.() && <AppUpdatePrompt blocked={(popUp !== false && popUp !== undefined && popUp !== null) || showWhatsNew} />}
             <Outlet />
             {requireA2F && <A2FLogin fetchA2F={fetchA2F} onClose={() => setRequireA2F(false)} />}
         </>

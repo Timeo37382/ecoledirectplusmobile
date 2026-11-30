@@ -5,6 +5,8 @@ import android.annotation.SuppressLint;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
@@ -24,6 +26,13 @@ import com.getcapacitor.annotation.PermissionCallback;
 
 import androidx.activity.result.ActivityResult;
 
+import androidx.core.content.FileProvider;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.Locale;
 
 /**
@@ -41,6 +50,11 @@ import java.util.Locale;
  *                               (Android 13+), resout { granted }
  *   requestBatteryExemption()   fenetre systeme "Ignorer l'optimisation de la
  *                               batterie", resout { granted } a sa fermeture
+ *   appVersion()                { versionName, versionCode } de l'APK installee
+ *   installUpdate({ url })      telecharge l'APK d'une release GitHub (progression :
+ *                               evenement "updateProgress" { percent }), verifie
+ *                               que c'est bien EDP Mobile, puis ouvre l'installation
+ *                               d'Android ; { status: "installing" | "needs-permission" }
  *
  * Chaque methode renvoie { opened: "nom de l'ecran ouvert" }.
  */
@@ -242,5 +256,129 @@ public class EdpDevicePlugin extends Plugin {
     private void batteryCallback(PluginCall call, ActivityResult result) {
         if (call == null) return;
         resolveGranted(call, ignoringBattery());
+    }
+
+    /* ---------- Mise a jour de l'APK (releases GitHub) ---------- */
+
+    private static final String UPDATE_FILE = "updates/EDP-Mobile-update.apk";
+    private String downloadedUpdateUrl = null;
+
+    @PluginMethod
+    public void appVersion(PluginCall call) {
+        try {
+            PackageInfo info = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
+            JSObject result = new JSObject();
+            result.put("versionName", info.versionName);
+            result.put("versionCode", Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode);
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Version introuvable");
+        }
+    }
+
+    /** Seulement les telechargements de GitHub, en https. */
+    private static boolean allowedUpdateUrl(String url) {
+        try {
+            URL parsed = new URL(url);
+            String host = parsed.getHost().toLowerCase(Locale.ROOT);
+            return "https".equals(parsed.getProtocol())
+                && (host.equals("github.com") || host.endsWith(".githubusercontent.com"));
+        } catch (Exception error) {
+            return false;
+        }
+    }
+
+    @PluginMethod
+    public void installUpdate(PluginCall call) {
+        String url = call.getString("url", "");
+        if (!allowedUpdateUrl(url)) {
+            call.reject("Adresse de mise a jour refusee");
+            return;
+        }
+        File target = new File(getContext().getCacheDir(), UPDATE_FILE);
+        new Thread(() -> {
+            try {
+                if (!(url.equals(downloadedUpdateUrl) && target.exists() && target.length() > 0)) {
+                    download(url, target);
+                    downloadedUpdateUrl = url;
+                }
+                // Le fichier doit etre EDP Mobile (meme nom de paquet) : Android
+                // refusera de toute facon une autre signature.
+                PackageInfo archive = getContext().getPackageManager().getPackageArchiveInfo(target.getAbsolutePath(), 0);
+                if (archive == null || !getContext().getPackageName().equals(archive.packageName)) {
+                    target.delete();
+                    downloadedUpdateUrl = null;
+                    call.reject("Le fichier telecharge n'est pas EDP Mobile");
+                    return;
+                }
+                if (Build.VERSION.SDK_INT >= 26 && !getContext().getPackageManager().canRequestPackageInstalls()) {
+                    // Une seule fois : autoriser EDP Mobile a installer des applis.
+                    Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+                    settings.setData(Uri.parse("package:" + getContext().getPackageName()));
+                    tryStart(settings);
+                    JSObject result = new JSObject();
+                    result.put("status", "needs-permission");
+                    call.resolve(result);
+                    return;
+                }
+                Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", target);
+                Intent install = new Intent(Intent.ACTION_VIEW);
+                install.setDataAndType(uri, "application/vnd.android.package-archive");
+                install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(install);
+                JSObject result = new JSObject();
+                result.put("status", "installing");
+                call.resolve(result);
+            } catch (Exception error) {
+                call.reject("Telechargement impossible : verifie ta connexion");
+            }
+        }).start();
+    }
+
+    private void download(String url, File target) throws Exception {
+        File folder = target.getParentFile();
+        if (folder != null && !folder.exists()) folder.mkdirs();
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        connection.setInstanceFollowRedirects(true);
+        connection.setConnectTimeout(15000);
+        connection.setReadTimeout(30000);
+        int code = connection.getResponseCode();
+        // Redirection vers un autre hote GitHub (release-assets...) : on suit a la main.
+        int hops = 0;
+        while ((code == 301 || code == 302 || code == 303 || code == 307 || code == 308) && hops++ < 5) {
+            String next = connection.getHeaderField("Location");
+            connection.disconnect();
+            if (next == null || !allowedUpdateUrl(next)) throw new Exception("redirection refusee");
+            connection = (HttpURLConnection) new URL(next).openConnection();
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(30000);
+            code = connection.getResponseCode();
+        }
+        if (code != 200) throw new Exception("HTTP " + code);
+        long total = connection.getContentLengthLong();
+        File partial = new File(target.getAbsolutePath() + ".part");
+        try (InputStream input = connection.getInputStream(); FileOutputStream output = new FileOutputStream(partial)) {
+            byte[] buffer = new byte[64 * 1024];
+            long done = 0;
+            int lastPercent = -1;
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                output.write(buffer, 0, read);
+                done += read;
+                if (total > 0) {
+                    int percent = (int) (done * 100 / total);
+                    if (percent != lastPercent) {
+                        lastPercent = percent;
+                        JSObject progress = new JSObject();
+                        progress.put("percent", percent);
+                        notifyListeners("updateProgress", progress);
+                    }
+                }
+            }
+        } finally {
+            connection.disconnect();
+        }
+        if (target.exists()) target.delete();
+        if (!partial.renameTo(target)) throw new Exception("fichier");
     }
 }
