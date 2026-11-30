@@ -436,7 +436,7 @@ public class EdpDevicePlugin extends Plugin {
             options.setDesiredBarcodeFormats(ScanOptions.QR_CODE);
             options.setPrompt("Vise le QR code de ton ami");
             options.setBeepEnabled(false);
-            options.setOrientationLocked(false);
+            options.setOrientationLocked(true); // portrait (voir AndroidManifest)
             Intent intent = options.createScanIntent(getActivity());
             startActivityForResult(call, intent, "scanQrActivityCallback");
         } catch (Exception error) {

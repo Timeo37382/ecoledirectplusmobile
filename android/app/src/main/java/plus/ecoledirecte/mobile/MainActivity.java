@@ -27,9 +27,8 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         // Apercu de l'appareil photo (lecteur de QR des Amis) : la video doit
         // pouvoir demarrer sans toucher.
-        // NOTE : on accede au WebView apres super.onCreate() pour etre certain
-        // que Capacitor a bien initialise le Bridge (sinon getBridge() peut
-        // renvoyer null et le WebChromeClient n'est jamais pose).
+        // Le Bridge de Capacitor est pret apres super.onCreate() ; onResume
+        // sert de filet si jamais il ne l'etait pas encore.
         setupWebView();
         createNotificationChannel();
     }
