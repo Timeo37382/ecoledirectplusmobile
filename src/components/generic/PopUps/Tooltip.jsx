@@ -24,6 +24,12 @@ import { AppContext } from "../../../App";
 
 import './Tooltip.css'
 
+// Ecran tactile (pas de vrai survol) : sur iPhone, un toucher declenche
+// d'abord un "survol" ; si l'infobulle apparait a ce moment, Safari annule le
+// clic et il fallait toucher deux fois (boutons des mails, menus...). Sur
+// tactile : pas d'ouverture au survol ni au focus, mais au toucher.
+const CAN_HOVER = typeof window !== "undefined" && window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
+
 const ARROW_WIDTH = 16;
 const ARROW_HEIGHT = 8;
 
@@ -62,18 +68,19 @@ function useTooltip(options) {
 
     // - - Interactions - -
     const hover = useHover(context, {
-        enabled: (options.enableHover ?? true),
+        enabled: (options.enableHover ?? true) && CAN_HOVER,
         restMs: (options.restDuration ?? 0),
         delay: (options.restDuration ? { open: options.restFallbackDuration } : { open: (options.delay ?? 0) }),
         handleClose: ((options.disableSafePolygon === undefined || options.disableSafePolygon) ? safePolygon() : null)
     });
 
     const focus = useFocus(context, {
-        enabled: (options.enableFocus ?? true)
+        enabled: (options.enableFocus ?? true) && CAN_HOVER
     });
 
     const click = useClick(context, {
-        enabled: (options.enableClick ?? false)
+        // Sur tactile, une infobulle qui s'ouvrait au survol s'ouvre au toucher.
+        enabled: (options.enableClick ?? false) || (!CAN_HOVER && (options.enableHover ?? true))
     });
 
     const dismiss = useDismiss(context, {
