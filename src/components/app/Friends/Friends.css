@@ -448,3 +448,29 @@ body:has(#friends) {
     font-weight: var(--font-weight-extra-bold);
     cursor: pointer;
 }
+
+.fr-scanner-photo {
+    position: absolute;
+    left: 50%;
+    bottom: calc(60px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+    translate: -50% 0;
+    padding: 12px 18px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .2);
+    color: white;
+    font-size: var(--font-size-14);
+    font-weight: var(--font-weight-semi-bold);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.fr-scanner-status {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(24px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+    padding: 0 16px;
+    color: rgba(255, 255, 255, .7);
+    font-size: var(--font-size-12);
+    text-align: center;
+}

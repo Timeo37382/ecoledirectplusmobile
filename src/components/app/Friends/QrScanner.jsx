@@ -14,14 +14,49 @@ export default function QrScanner({ onResult, onClose }) {
     // Lecture bloquee sans toucher (certaines WebView Android, ancienne APK) :
     // un bouton "Activer la camera" relance la video.
     const [needsTap, setNeedsTap] = useState(false);
+    // Etat de la camera affiche en petit (pour comprendre un ecran noir).
+    const [status, setStatus] = useState("Ouverture de la caméra…");
+
+    // Secours : une photo du QR prise avec l'appareil photo du telephone.
+    async function decodePhoto(file) {
+        if (!file) return;
+        setStatus("Lecture de la photo…");
+        try {
+            const bitmap = await createImageBitmap(file);
+            let text = null;
+            if ("BarcodeDetector" in window) {
+                text = (await new window.BarcodeDetector({ formats: ["qr_code"] }).detect(bitmap))[0]?.rawValue ?? null;
+            }
+            if (!text) {
+                const { default: jsQR } = await import("jsqr");
+                const canvas = canvasRef.current;
+                const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+                canvas.width = Math.round(bitmap.width * scale);
+                canvas.height = Math.round(bitmap.height * scale);
+                const context = canvas.getContext("2d", { willReadFrequently: true });
+                context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                const image = context.getImageData(0, 0, canvas.width, canvas.height);
+                text = jsQR(image.data, image.width, image.height)?.data ?? null;
+            }
+            if (text) {
+                onResult(text);
+            } else {
+                setStatus("Aucun QR code trouvé sur la photo, réessaie de plus près.");
+            }
+        } catch {
+            setStatus("Impossible de lire cette photo.");
+        }
+    }
 
     useEffect(() => {
         let stream = null;
         let stopped = false;
         let frame = 0;
+        const stopFns = [];
 
         const stop = () => {
             stopped = true;
+            stopFns.forEach((fn) => fn());
             cancelAnimationFrame(frame);
             stream?.getTracks().forEach((track) => track.stop());
         };
@@ -44,6 +79,14 @@ export default function QrScanner({ onResult, onClose }) {
                 } catch {
                     setNeedsTap(true);
                 }
+                const track = stream.getVideoTracks()[0];
+                const report = () => {
+                    if (stopped) return;
+                    setStatus(`Caméra : ${track?.readyState ?? "?"}${track?.muted ? " (muette)" : ""} · image ${video.videoWidth}×${video.videoHeight} · ${video.paused ? "en pause" : "en lecture"}`);
+                };
+                report();
+                const reportTimer = setInterval(report, 1000);
+                stopFns.push(() => clearInterval(reportTimer));
 
                 let detect;
                 if ("BarcodeDetector" in window) {
@@ -109,6 +152,11 @@ export default function QrScanner({ onResult, onClose }) {
                 </button>
             )}
             <p className="fr-scanner-hint">{error || "Vise le QR code de ton ami"}</p>
+            <label className="fr-scanner-photo">
+                <input type="file" accept="image/*" capture="environment" hidden onChange={(event) => decodePhoto(event.target.files?.[0])} />
+                Ou prendre une photo du QR code
+            </label>
+            <p className="fr-scanner-status">{status}</p>
             <button type="button" className="fr-scanner-close" onClick={onClose} aria-label="Fermer le lecteur">✕</button>
         </div>,
         document.body,
