@@ -593,3 +593,68 @@ body:has(#settings) {
     color: rgb(var(--text-color-main));
     margin: 0 -16px 6px;
 }
+
+/* - - - Ouverture des Parametres - - -
+ * Le titre descend, puis chaque section arrive en cascade (fondu + montee +
+ * rebond) ; a l'interieur, le titre de section et les reglages suivent un par
+ * un. Les interrupteurs font un petit pop. Seulement le depart de chaque
+ * animation (l'arrivee reprend le style normal). Opacite / deplacement /
+ * echelle. */
+#settings-box > h1 {
+    animation: settings-title-in .55s var(--timing-function-spring-effect) backwards;
+}
+
+#settings-box > .settings-section {
+    animation: settings-section-in .6s var(--timing-function-spring-effect) backwards;
+    animation-delay: calc(60ms + min(var(--section-i, 1), 6) * 70ms);
+}
+
+#settings-box .settings-section > * {
+    animation: settings-row-in .5s var(--timing-function-spring-effect) backwards;
+    animation-delay: calc(120ms + min(var(--section-i, 1), 6) * 70ms + min(var(--row-i, 1), 8) * 35ms);
+}
+
+#settings-box .settings-section .switch {
+    animation: settings-switch-pop .5s var(--timing-function-spring-effect) backwards;
+    animation-delay: calc(260ms + min(var(--section-i, 1), 6) * 70ms + min(var(--row-i, 1), 8) * 35ms);
+}
+
+#settings-box > .settings-section:nth-of-type(1) { --section-i: 1; }
+#settings-box > .settings-section:nth-of-type(2) { --section-i: 2; }
+#settings-box > .settings-section:nth-of-type(3) { --section-i: 3; }
+#settings-box > .settings-section:nth-of-type(4) { --section-i: 4; }
+#settings-box > .settings-section:nth-of-type(5) { --section-i: 5; }
+#settings-box > .settings-section:nth-of-type(6) { --section-i: 6; }
+#settings-box > .settings-section:nth-of-type(7) { --section-i: 7; }
+#settings-box > .settings-section:nth-of-type(8) { --section-i: 8; }
+#settings-box > .settings-section:nth-of-type(9) { --section-i: 9; }
+#settings-box .settings-section > :nth-child(1) { --row-i: 1; }
+#settings-box .settings-section > :nth-child(2) { --row-i: 2; }
+#settings-box .settings-section > :nth-child(3) { --row-i: 3; }
+#settings-box .settings-section > :nth-child(4) { --row-i: 4; }
+#settings-box .settings-section > :nth-child(5) { --row-i: 5; }
+#settings-box .settings-section > :nth-child(6) { --row-i: 6; }
+#settings-box .settings-section > :nth-child(7) { --row-i: 7; }
+#settings-box .settings-section > :nth-child(8) { --row-i: 8; }
+#settings-box .settings-section > :nth-child(9) { --row-i: 9; }
+#settings-box .settings-section > :nth-child(10) { --row-i: 10; }
+#settings-box .settings-section > :nth-child(11) { --row-i: 11; }
+#settings-box .settings-section > :nth-child(12) { --row-i: 12; }
+
+@keyframes settings-title-in {
+    from { opacity: 0; translate: 0 -14px; }
+}
+
+@keyframes settings-section-in {
+    from { opacity: 0; translate: 0 22px; scale: .96; }
+}
+
+@keyframes settings-row-in {
+    from { opacity: 0; translate: 0 10px; }
+}
+
+@keyframes settings-switch-pop {
+    0% { scale: .6; }
+    60% { scale: 1.1; }
+    100% { scale: 1; }
+}
