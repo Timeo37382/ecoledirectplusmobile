@@ -120,6 +120,28 @@ function cleanAverage(value) {
     return typeof number === "number" && Number.isFinite(number) && number >= 0 && number <= 20 ? Math.round(number * 100) / 100 : null;
 }
 
+function cleanCount(value, max) {
+    return Number.isInteger(value) && value >= 0 && value <= max ? value : null;
+}
+
+/** Moyennes d'une periode : par matiere, avec la classe (pas de notes une par une). */
+function cleanPeriod(period) {
+    return {
+        name: cleanText(period?.name ?? period?.period, 40),
+        general: cleanAverage(period?.general),
+        classGeneral: cleanAverage(period?.classGeneral),
+        subjects: (Array.isArray(period?.subjects) ? period.subjects : []).slice(0, 40).map((subject) => ({
+            name: cleanText(subject?.name, 60) || "Matière",
+            average: cleanAverage(subject?.average),
+            classAverage: cleanAverage(subject?.classAverage),
+            min: cleanAverage(subject?.min),
+            max: cleanAverage(subject?.max),
+            count: cleanCount(subject?.count, 500),
+            coef: typeof subject?.coef === "number" && subject.coef >= 0 && subject.coef <= 100 ? Math.round(subject.coef * 100) / 100 : null,
+        })),
+    };
+}
+
 /**
  * Ne garde que les champs attendus, bornes en taille. Une partie absente ou
  * invalide reste undefined (elle n'est alors pas modifiee).
@@ -144,15 +166,15 @@ export function sanitizeSnapshot(body) {
             }];
         });
     }
-    if (body?.grades && typeof body.grades === "object" && Array.isArray(body.grades.subjects)) {
-        result.grades = {
-            period: cleanText(body.grades.period, 40),
-            general: cleanAverage(body.grades.general),
-            subjects: body.grades.subjects.slice(0, 40).map((subject) => ({
-                name: cleanText(subject?.name, 60) || "Matière",
-                average: cleanAverage(subject?.average),
-            })),
-        };
+    if (body?.grades && typeof body.grades === "object") {
+        // Nouveau format : { periods: [...], current } ; ancien : une periode.
+        const periods = Array.isArray(body.grades.periods) ? body.grades.periods
+            : Array.isArray(body.grades.subjects) ? [body.grades] : null;
+        if (periods) {
+            const cleaned = periods.slice(0, 6).map(cleanPeriod);
+            const current = Number.isInteger(body.grades.current) ? body.grades.current : 0;
+            result.grades = { periods: cleaned, current: Math.min(Math.max(current, 0), Math.max(cleaned.length - 1, 0)) };
+        }
     }
     return result;
 }

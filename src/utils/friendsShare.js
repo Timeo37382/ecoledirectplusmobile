@@ -61,18 +61,33 @@ export function timetableForFriends(courses) {
     }).sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`));
 }
 
-/** Notes triees par EDP -> { period, general, subjects: [{ name, average }] } */
+/**
+ * Notes triees par EDP -> { periods: [{ name, general, classGeneral,
+ * subjects: [{ name, average, classAverage, min, max, count, coef }] }], current }
+ * Moyennes seulement : jamais les notes une par une.
+ */
 export function gradesForFriends(sortedGrades, activePeriod) {
-    const period = sortedGrades?.[activePeriod] ?? Object.values(sortedGrades ?? {})[0];
-    if (!period?.subjects) return null;
+    const entries = Object.entries(sortedGrades ?? {}).filter(([, period]) => period?.subjects);
+    if (entries.length === 0) return null;
     const number = (value) => (typeof value === "number" && Number.isFinite(value) ? Math.round(value * 100) / 100 : null);
-    return {
-        period: String(period.name ?? ""),
+    const periods = entries.map(([, period]) => ({
+        name: String(period.name ?? ""),
         general: number(period.generalAverage),
+        classGeneral: number(period.classGeneralAverage),
         subjects: Object.values(period.subjects)
             .filter((subject) => !subject.isCategory && !String(subject.code ?? "").startsWith("category"))
-            .map((subject) => ({ name: subject.name, average: number(subject.average) })),
-    };
+            .map((subject) => ({
+                name: subject.name,
+                average: number(subject.average),
+                classAverage: number(subject.classAverage),
+                min: number(subject.minAverage),
+                max: number(subject.maxAverage),
+                count: Array.isArray(subject.grades) ? subject.grades.filter((grade) => grade?.isSignificant !== false).length : null,
+                coef: number(subject.coef),
+            })),
+    }));
+    const current = Math.max(0, entries.findIndex(([key]) => key === activePeriod));
+    return { periods, current };
 }
 
 async function publish(account, session, part, data, force = false) {

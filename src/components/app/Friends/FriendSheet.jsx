@@ -89,22 +89,98 @@ function Timetable({ part }) {
     );
 }
 
+/** Ancien apercu (une seule periode) -> nouveau format. */
+function gradePeriods(data) {
+    if (Array.isArray(data?.periods)) return { periods: data.periods, current: data.current ?? 0 };
+    return { periods: [{ name: data?.period ?? "", general: data?.general ?? null, subjects: data?.subjects ?? [] }], current: 0 };
+}
+
+/** Position de la moyenne entre le min et le max de la classe (0 a 100 %). */
+function scalePosition(value, min, max) {
+    if (typeof value !== "number") return null;
+    const low = typeof min === "number" ? Math.min(min, value) : 0;
+    const high = typeof max === "number" ? Math.max(max, value) : 20;
+    return high > low ? ((value - low) / (high - low)) * 100 : 50;
+}
+
+function SubjectRow({ subject, index, open, onToggle }) {
+    const position = scalePosition(subject.average, subject.min, subject.max);
+    const classPosition = scalePosition(subject.classAverage, subject.min, subject.max);
+    const hasDetails = [subject.classAverage, subject.min, subject.max, subject.count, subject.coef].some((value) => value !== null && value !== undefined);
+    return (
+        <li className={`fr-subject${open ? " open" : ""}`} style={{ "--order": index }}>
+            <button type="button" className="fr-subject-head" onClick={onToggle} disabled={!hasDetails} aria-expanded={open}>
+                <span className="fr-average-name">{subject.name}</span>
+                {typeof subject.classAverage === "number" && <span className="fr-subject-class">classe {formatAverage(subject.classAverage)}</span>}
+                <span className={`fr-average-value${averageTone(subject.average)}`}>{formatAverage(subject.average)}</span>
+            </button>
+            {position !== null && typeof subject.min === "number" && typeof subject.max === "number" && (
+                <span className="fr-subject-bar" aria-hidden="true">
+                    {classPosition !== null && <span className="fr-subject-bar-class" style={{ left: `${classPosition}%` }} />}
+                    <span className={`fr-subject-bar-dot${averageTone(subject.average)}`} style={{ left: `${position}%` }} />
+                </span>
+            )}
+            {open && (
+                <dl className="fr-subject-details">
+                    {typeof subject.classAverage === "number" && <div><dt>Classe</dt><dd>{formatAverage(subject.classAverage)}</dd></div>}
+                    {typeof subject.min === "number" && <div><dt>Min</dt><dd>{formatAverage(subject.min)}</dd></div>}
+                    {typeof subject.max === "number" && <div><dt>Max</dt><dd>{formatAverage(subject.max)}</dd></div>}
+                    {typeof subject.count === "number" && <div><dt>Notes</dt><dd>{subject.count}</dd></div>}
+                    {typeof subject.coef === "number" && <div><dt>Coef</dt><dd>{formatAverage(subject.coef)}</dd></div>}
+                </dl>
+            )}
+        </li>
+    );
+}
+
 function Grades({ part }) {
-    const { general, period, subjects } = part.data;
+    const { periods, current } = useMemo(() => gradePeriods(part.data), [part]);
+    const [selected, setSelected] = useState(current);
+    const [openSubject, setOpenSubject] = useState(null);
+    const period = periods[selected] ?? periods[0];
+    if (!period) return <p className="fr-empty">Pas encore de moyennes.</p>;
+    const subjects = period.subjects ?? [];
+
     return (
         <>
-            <div className="fr-general">
-                <span className={`fr-general-value${averageTone(general)}`}>{formatAverage(general)}</span>
-                <span className="fr-general-label">Moyenne générale{period ? ` · ${period}` : ""}</span>
+            {periods.length > 1 && (
+                <div className="fr-days" role="tablist" aria-label="Période">
+                    {periods.map((item, index) => (
+                        <button
+                            key={`${item.name}-${index}`}
+                            type="button"
+                            role="tab"
+                            aria-selected={index === selected}
+                            className={`fr-day${index === selected ? " active" : ""}`}
+                            onClick={() => { setSelected(index); setOpenSubject(null); }}
+                        >
+                            {item.name || `Période ${index + 1}`}
+                        </button>
+                    ))}
+                </div>
+            )}
+            <div className="fr-general" key={selected}>
+                <span className={`fr-general-value${averageTone(period.general)}`}>{formatAverage(period.general)}</span>
+                <span className="fr-general-label">
+                    Moyenne générale{periods.length === 1 && period.name ? ` · ${period.name}` : ""}
+                    {typeof period.classGeneral === "number" && ` · classe ${formatAverage(period.classGeneral)}`}
+                </span>
             </div>
-            <ul className="fr-averages">
-                {subjects.map((subject, index) => (
-                    <li key={`${subject.name}-${index}`} style={{ "--order": index }}>
-                        <span className="fr-average-name">{subject.name}</span>
-                        <span className={`fr-average-value${averageTone(subject.average)}`}>{formatAverage(subject.average)}</span>
-                    </li>
-                ))}
-            </ul>
+            {subjects.length === 0
+                ? <p className="fr-empty">Pas encore de moyennes sur cette période.</p>
+                : (
+                    <ul className="fr-averages" key={`list-${selected}`}>
+                        {subjects.map((subject, index) => (
+                            <SubjectRow
+                                key={`${subject.name}-${index}`}
+                                subject={subject}
+                                index={index}
+                                open={openSubject === index}
+                                onToggle={() => setOpenSubject((value) => (value === index ? null : index))}
+                            />
+                        ))}
+                    </ul>
+                )}
         </>
     );
 }

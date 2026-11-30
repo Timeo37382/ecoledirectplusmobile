@@ -218,8 +218,18 @@ describe("amis : partage", () => {
         assert.equal(clean.timetable.length, 2);
         assert.equal(clean.timetable[0].teacher, undefined);
         assert.equal(clean.homework, undefined);
-        assert.equal(clean.grades.general, 14.5);
-        assert.equal(clean.grades.subjects[0].average, null);
+        // ancien format (une periode) accepte et converti
+        assert.equal(clean.grades.periods[0].general, 14.5);
+        assert.equal(clean.grades.periods[0].subjects[0].average, null);
+        assert.equal(clean.grades.periods[0].subjects[0].grades, undefined);
+
+        const detailed = sanitizeSnapshot({ grades: { current: 9, periods: [
+            { name: "T1", general: 12, classGeneral: "11,2", subjects: [{ name: "Maths", average: 15, classAverage: 11, min: 4, max: 19, count: 6, coef: 3, grades: [15] }] },
+            { name: "T2", general: null, subjects: [] },
+        ] } });
+        assert.equal(detailed.grades.current, 1);
+        assert.equal(detailed.grades.periods[0].classGeneral, 11.2);
+        assert.deepEqual(detailed.grades.periods[0].subjects[0], { name: "Maths", average: 15, classAverage: 11, min: 4, max: 19, count: 6, coef: 3 });
         assert.equal(clean.password, undefined);
     });
 
