@@ -19,6 +19,7 @@ export default function QrScanner({ onResult, onClose }) {
     // Etat de la camera affiche en petit (pour comprendre un ecran noir).
     const [status, setStatus] = useState("Ouverture de la caméra…");
     const [denied, setDenied] = useState(false);
+    const [retryKey, setRetryKey] = useState(0);
 
     // Secours : une photo du QR prise avec l'appareil photo du telephone.
     async function decodePhoto(file) {
@@ -65,6 +66,7 @@ export default function QrScanner({ onResult, onClose }) {
         };
 
         (async () => {
+            let androidGranted = false;
             try {
                 if (!navigator.mediaDevices?.getUserMedia) throw new Error("unsupported");
                 // APK : l'autorisation Android d'abord (fenetre du systeme).
@@ -76,20 +78,24 @@ export default function QrScanner({ onResult, onClose }) {
                         denied.name = "NotAllowedError";
                         throw denied;
                     }
+                    if (permission?.granted) androidGranted = true;
                 }
                 setStatus("Ouverture de la caméra…");
-                // Si la camera ne repond pas, on le dit au lieu d'attendre indefiniment.
-                stream = await Promise.race([
-                    navigator.mediaDevices.getUserMedia({
-                        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-                        audio: false,
-                    }),
+                const openCamera = (videoConstraints, timeoutMs = 8000) => Promise.race([
+                    navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false }),
                     new Promise((_, reject) => setTimeout(() => {
                         const timeout = new Error("timeout");
                         timeout.name = "TimeoutError";
                         reject(timeout);
-                    }, 10000)),
+                    }, timeoutMs)),
                 ]);
+                try {
+                    stream = await openCamera({ facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } });
+                } catch (firstError) {
+                    if (stopped || firstError?.name === "NotAllowedError") throw firstError;
+                    setStatus("Nouvelle tentative caméra…");
+                    stream = await openCamera(true);
+                }
                 if (stopped) return stop();
                 const video = videoRef.current;
                 video.muted = true;
@@ -149,18 +155,20 @@ export default function QrScanner({ onResult, onClose }) {
                 };
                 loop();
             } catch (failure) {
-                setStatus("");
-                setError(failure?.name === "NotAllowedError"
+                const details = [failure?.name, failure?.message].filter(Boolean).join(" : ");
+                setStatus(details);
+                const isPermissionError = failure?.name === "NotAllowedError";
+                setError(isPermissionError && !androidGranted
                     ? "Autorise l'appareil photo pour EDP Mobile, ou prends une photo du QR code."
                     : failure?.name === "TimeoutError"
                         ? "La caméra ne répond pas : prends plutôt une photo du QR code."
                         : "Impossible d'ouvrir l'appareil photo ici : prends plutôt une photo du QR code.");
-                setDenied(failure?.name === "NotAllowedError" || failure?.name === "TimeoutError");
+                setDenied(isPermissionError && !androidGranted);
             }
         })();
 
         return stop;
-    }, []);
+    }, [retryKey]);
 
     return createPortal(
         <div className="fr-scanner" role="dialog" aria-modal="true" aria-label="Scanner un QR code">
@@ -181,6 +189,15 @@ export default function QrScanner({ onResult, onClose }) {
             {denied && isNativeApp() && (
                 <button type="button" className="fr-scanner-start" onClick={() => EdpDevice.openAppSettings().catch(() => {})}>
                     Autoriser dans les réglages
+                </button>
+            )}
+            {error && !denied && (
+                <button
+                    type="button"
+                    className="fr-scanner-start"
+                    onClick={() => { setError(""); setStatus("Ouverture de la caméra…"); setRetryKey((k) => k + 1); }}
+                >
+                    Réessayer
                 </button>
             )}
             <label className="fr-scanner-photo">
