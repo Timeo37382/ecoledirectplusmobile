@@ -34,6 +34,23 @@ export default function AppUpdatePrompt({ blocked = false }) {
         if (update && !blocked) setIsVisible(true);
     }, [update, blocked]);
 
+    // Parametres > "Rechercher une mise a jour" : sans cache ni "plus tard".
+    useEffect(() => {
+        const onManualCheck = () => {
+            checkForAppUpdate({ ignoreSnooze: true, fresh: true }).then((result) => {
+                window.dispatchEvent(new CustomEvent("edp-app-update-result", { detail: result }));
+                if (result) {
+                    setState("idle");
+                    setUpdate(result);
+                    setIsClosing(false);
+                    setIsVisible(true);
+                }
+            });
+        };
+        window.addEventListener("edp-check-app-update", onManualCheck);
+        return () => window.removeEventListener("edp-check-app-update", onManualCheck);
+    }, []);
+
     // Retour des reglages "installer des applis" : on reprend l'installation.
     useEffect(() => {
         if (state !== "permission") return undefined;

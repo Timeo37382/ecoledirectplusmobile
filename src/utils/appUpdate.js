@@ -11,7 +11,7 @@ import { EdpDevice, isNativeApp } from "./native";
 
 const REPOSITORY = "Timeo37382/ecoledirectplusmobile";
 const CACHE_KEY = "edp-apk-latest-release";
-const CACHE_MS = 30 * 60_000; // GitHub limite les requetes sans compte (60 / h par adresse)
+const CACHE_MS = 5 * 60_000; // GitHub limite les requetes sans compte (60 / h par adresse)
 const SNOOZE_KEY = "edp-apk-update-snooze";
 const SNOOZE_MS = 24 * 3600_000;
 
@@ -26,10 +26,10 @@ export function compareVersions(a, b) {
     return 0;
 }
 
-async function latestRelease() {
+async function latestRelease({ fresh = false } = {}) {
     try {
         const cached = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null");
-        if (cached && Date.now() - cached.at < CACHE_MS) return cached.release;
+        if (!fresh && cached && Date.now() - cached.at < CACHE_MS) return cached.release;
     } catch {
         // cache illisible : on redemande
     }
@@ -52,11 +52,11 @@ async function latestRelease() {
 }
 
 /** { current, latest: { version, url, notes } } si une mise a jour existe, sinon null. */
-export async function checkForAppUpdate({ ignoreSnooze = false } = {}) {
+export async function checkForAppUpdate({ ignoreSnooze = false, fresh = false } = {}) {
     if (!isNativeApp()) return null;
     try {
         const { versionName } = await EdpDevice.appVersion();
-        const latest = await latestRelease();
+        const latest = await latestRelease({ fresh });
         if (!latest || compareVersions(latest.version, versionName) <= 0) return null;
         if (!ignoreSnooze) {
             const snooze = JSON.parse(localStorage.getItem(SNOOZE_KEY) ?? "null");

@@ -16,6 +16,7 @@ import { AppContext } from "../../../App";
 import { applyZoom, getZoomedBoudingClientRect } from "../../../utils/zoom";
 import DropDownMenu from "../../generic/UserInputs/DropDownMenu";
 import NotificationSettings from "./NotificationSettings";
+import AppUpdateSetting from "./AppUpdateSetting";
 import ConnectionSettings from "./ConnectionSettings";
 
 import "./Settings.css";
@@ -237,6 +238,8 @@ export default function Settings({ usersSettings, accountsList, getCurrentSchool
                 <ConnectionSettings />
 
                 <NotificationSettings />
+
+                <AppUpdateSetting />
 
                 {/* - - - Avance - - - */}
                 <section className="settings-section" id="advanced-settings">
