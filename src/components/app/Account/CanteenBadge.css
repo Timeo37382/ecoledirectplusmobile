@@ -150,7 +150,7 @@
     z-index: 200;
     display: grid;
     place-items: center;
-    padding: 24px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+    padding: 24px 20px calc(24px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
     background-color: #fff;
     overflow-y: auto; /* regime + repas : peut depasser sur petit ecran */
     animation: canteen-fade-in .3s ease both;
@@ -183,7 +183,7 @@
 
 .canteen-fullscreen .canteen-close {
     position: absolute;
-    top: calc(14px + env(safe-area-inset-top, 0px));
+    top: calc(14px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
     right: 14px;
     width: 42px;
     height: 42px;

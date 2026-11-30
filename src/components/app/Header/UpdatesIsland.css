@@ -3,7 +3,7 @@
 
 .updates-island-anchor {
     position: fixed;
-    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    top: calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + 10px);
     left: 0;
     right: 0;
     display: flex;

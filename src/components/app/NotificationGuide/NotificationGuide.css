@@ -6,7 +6,7 @@
 }
 
 .notif-guide {
-    max-height: calc(100dvh - 24px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - 24px - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
 }
 
 .notif-guide-scroll {

@@ -371,7 +371,7 @@ h3:has(~ .edit-folder-container) {
 .compose-message-fab {
     position: fixed;
     right: 16px;
-    bottom: calc(var(--edp-bottom-nav-height, 76px) + 16px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--edp-bottom-nav-height, 76px) + 16px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
     z-index: 60;
     display: flex;
     align-items: center;

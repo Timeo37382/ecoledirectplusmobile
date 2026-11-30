@@ -2,4 +2,5 @@
 <resources>
     <color name="edp_accent">#5B42F1</color>
     <color name="edp_splash_background">#323257</color>
+    <color name="edp_page_background">#181829</color>
 </resources>

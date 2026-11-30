@@ -38,7 +38,7 @@ div#grades.mobile-grades .window.streak-score {
 }
 
 .grade-details-sheet .window.information > .window-content {
-    padding: 0 0 calc(20px + env(safe-area-inset-bottom, 0px));
+    padding: 0 0 calc(20px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
 }
 
 /* Results header */
