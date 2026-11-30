@@ -260,3 +260,68 @@
     height: 50%;
     flex-basis: auto;
 }
+
+/* - - - Ouverture du menu (Parametres, Profil, Vie scolaire...) - - -
+ * Le menu se deplie avec une courbe douce, puis son contenu arrive en
+ * cascade : comptes, les 4 raccourcis un par un (avec une icone qui
+ * rebondit), le theme, puis la deconnexion. A la fermeture tout repart
+ * ensemble, vite. Uniquement opacite / deplacement / echelle (GPU). */
+#account-selector .animation-wrapper {
+    transition: grid-template-rows .45s cubic-bezier(.22, 1, .36, 1), visibility .45s;
+}
+
+#account-selector #options-wrapper {
+    transition: box-shadow .3s ease;
+}
+
+[data-state="open"]#account-selector #options-wrapper {
+    box-shadow: var(--box-shadow-element), 0 14px 34px rgba(0, 0, 0, .28);
+}
+
+#account-selector .options-container .alt-accounts,
+#account-selector .options-container .links a,
+#account-selector .options-container .change-display-theme-shortcut,
+#account-selector .options-container .logout {
+    opacity: 0;
+    translate: 0 -10px;
+    scale: .96;
+    transition: opacity .15s ease, translate .15s ease, scale .15s ease, background-color .1s;
+}
+
+[data-state="open"]#account-selector .options-container .alt-accounts,
+[data-state="open"]#account-selector .options-container .links a,
+[data-state="open"]#account-selector .options-container .change-display-theme-shortcut,
+[data-state="open"]#account-selector .options-container .logout {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    transition:
+        opacity .35s ease var(--menu-delay, 0ms),
+        translate .5s var(--timing-function-spring-effect) var(--menu-delay, 0ms),
+        scale .5s var(--timing-function-spring-effect) var(--menu-delay, 0ms),
+        background-color .1s;
+}
+
+#account-selector .options-container .alt-accounts { --menu-delay: 40ms; }
+#account-selector .options-container .links a:nth-child(1) { --menu-delay: 70ms; }
+#account-selector .options-container .links a:nth-child(2) { --menu-delay: 110ms; }
+#account-selector .options-container .links a:nth-child(3) { --menu-delay: 150ms; }
+#account-selector .options-container .links a:nth-child(4) { --menu-delay: 190ms; }
+#account-selector .options-container .change-display-theme-shortcut { --menu-delay: 230ms; }
+#account-selector .options-container .logout { --menu-delay: 270ms; }
+
+[data-state="open"]#account-selector .options-container .links a svg {
+    animation: menu-icon-pop .55s var(--timing-function-spring-effect) both;
+    animation-delay: calc(var(--menu-delay, 0ms) + 120ms);
+}
+
+@keyframes menu-icon-pop {
+    0% { opacity: 0; rotate: -12deg; }
+    60% { opacity: 1; rotate: 6deg; }
+    100% { opacity: 1; rotate: 0deg; }
+}
+
+/* Toucher un raccourci : petit enfoncement. */
+#account-selector .options-container .links a:active {
+    scale: .96;
+}
