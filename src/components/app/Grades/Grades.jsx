@@ -65,7 +65,9 @@ export default function Grades({ grades, fetchUserGrades, activeAccount, isLogge
     // tout en haut de la page, hors de l'ecran : il ne se passait rien de
     // visible. On l'ouvre donc dans un panneau du bas des qu'une note est
     // selectionnee (l'ancre #<id> est posee par Grade.jsx).
-    const isGradeSelected = !isNaN(parseInt(location.hash.slice(1)));
+    // Une matiere (et non une note) a sa propre fenetre : SubjectSheet (MobileGrades).
+    const isSubjectSelected = Object.values(sortedGrades?.[selectedPeriod]?.subjects ?? {}).some((subject) => subject.id && location.hash === `#${subject.id}`);
+    const isGradeSelected = !isNaN(parseInt(location.hash.slice(1))) && !(isMobileLayout && isSubjectSelected);
 
     const streakWindow = <StreakScore key="streak" streakScore={(sortedGrades && sortedGrades[selectedPeriod]?.streak) ?? 0} streakHighScore={(sortedGrades && sortedGrades[selectedPeriod]?.maxStreak) ?? 0} />;
     const strengthsWindow = <Strengths key="strengths" sortedGrades={sortedGrades} activeAccount={activeAccount} selectedPeriod={selectedPeriod} />;

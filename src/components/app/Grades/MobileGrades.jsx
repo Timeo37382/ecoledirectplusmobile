@@ -5,6 +5,7 @@ import { AppContext } from "../../../App";
 import Grade from "./Grade";
 import { GradeSimulationTrigger } from "./GradeSimulation";
 import SchoolYearSelect from "./SchoolYearSelect";
+import SubjectSheet from "./SubjectSheet";
 import { readSubjectColors, subjectAccent } from "../Homeworks/homeworkUi";
 
 import "./MobileGrades.css";
@@ -114,6 +115,9 @@ export default function MobileGrades({ sortedGrades, selectedPeriod, setSelected
     }
 
     const subjects = Object.entries(period?.subjects ?? {});
+    // Matiere touchee (ancre #<id>) : fenetre avec sa courbe et ses notes.
+    const openSubject = subjects.map(([, subject]) => subject).find((subject) => !subject.isCategory && subject.id && location.hash === `#${subject.id}`);
+    const accentOf = (subject) => subjectAccent({ subjectCode: String(subject.code ?? "").replace(/^category\d+$/, ""), subject: subject.name }, subjectColors);
 
     return (
         <div className="mobile-grades-view">
@@ -168,7 +172,7 @@ export default function MobileGrades({ sortedGrades, selectedPeriod, setSelected
                     <section
                         key={`subject-${key}`}
                         className="mgr-card mgr-subject"
-                        style={{ "--subject-color": subjectAccent({ subjectCode: String(subject.code ?? "").replace(/^category\d+$/, ""), subject: subject.name }, subjectColors), "--order": Math.min(index, 10) }}
+                        style={{ "--subject-color": accentOf(subject), "--order": Math.min(index, 10) }}
                     >
                         <div className="mgr-subject-header">
                             <div className="mgr-subject-title">
@@ -192,6 +196,7 @@ export default function MobileGrades({ sortedGrades, selectedPeriod, setSelected
                     </section>
                 );
             })}
+            {openSubject && <SubjectSheet key={openSubject.id} subject={openSubject} scale={scale} accent={accentOf(openSubject)} />}
         </div>
     );
 }

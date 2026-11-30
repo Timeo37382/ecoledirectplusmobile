@@ -430,3 +430,227 @@
     60% { opacity: 1; scale: 1.12; }
     100% { scale: 1; }
 }
+
+/* - - - Fenetre d'une matiere (SubjectSheet) - - -
+ * Monte du bas comme les autres feuilles de l'appli ; contenu en cascade,
+ * courbe qui se dessine. Opacite / deplacement / echelle. */
+.mgr-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 130;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba(0, 0, 0, .45);
+    animation: mgr-fade-in .3s ease both;
+}
+
+.mgr-sheet-backdrop.closing {
+    animation: mgr-sheet-fade-out .26s ease both;
+}
+
+.mgr-sheet {
+    width: 100%;
+    max-width: 640px;
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 18px calc(16px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+    border-radius: 22px 22px 0 0;
+    background: rgb(var(--background-color-1));
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, .35);
+    animation: mgr-sheet-in .5s var(--timing-function-spring-effect) both;
+}
+
+.mgr-sheet.closing {
+    animation: mgr-sheet-out .26s ease-in both;
+}
+
+.mgr-sheet-handle {
+    align-self: center;
+    width: 42px;
+    height: 5px;
+    margin-bottom: 8px;
+    border-radius: 999px;
+    background: rgba(var(--text-color-alt), .35);
+}
+
+.mgr-sheet-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 0 10px;
+    border-bottom: 3px solid var(--subject-color);
+}
+
+.mgr-sheet-header h2 {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--font-size-20);
+    font-weight: var(--font-weight-extra-bold);
+    color: rgb(var(--text-color-main));
+    overflow-wrap: anywhere;
+}
+
+.mgr-sheet-close {
+    flex: 0 0 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border: none;
+    border-radius: 50%;
+    background: rgba(var(--text-color-main), .08);
+    color: rgb(var(--text-color-alt));
+    font-size: var(--font-size-16);
+    font-weight: var(--font-weight-extra-bold);
+    cursor: pointer;
+}
+
+.mgr-sheet-scroll {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-top: 14px;
+}
+
+.mgr-sheet-average {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 14px;
+    animation: mgr-pop-in .5s var(--timing-function-spring-effect) .1s both;
+}
+
+.mgr-sheet-average-value {
+    font-size: 4.2rem;
+    font-weight: var(--font-weight-extra-bold);
+    line-height: 1;
+    color: var(--subject-color);
+}
+
+.mgr-sheet-average-value small {
+    margin-left: 4px;
+    font-size: var(--font-size-18);
+    color: rgb(var(--text-color-alt));
+}
+
+.mgr-sheet-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    gap: 8px;
+    margin: 14px 0 4px;
+}
+
+.mgr-sheet-stats > div {
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgb(var(--background-color-0), .4);
+    animation: mgr-rise-in .45s var(--timing-function-spring-effect) both;
+    animation-delay: calc(150ms + var(--order, 0) * 40ms);
+}
+
+.mgr-sheet-stats dt {
+    font-size: var(--font-size-12);
+    color: rgb(var(--text-color-alt));
+}
+
+.mgr-sheet-stats dd {
+    margin: 2px 0 0;
+    font-size: var(--font-size-16);
+    font-weight: var(--font-weight-extra-bold);
+    color: rgb(var(--text-color-main));
+}
+
+.mgr-sheet-heading {
+    margin: 18px 0 8px;
+    font-size: var(--font-size-15);
+    font-weight: var(--font-weight-extra-bold);
+    color: rgb(var(--text-color-alt));
+}
+
+.mgr-subject-chart .mgr-subject-line {
+    stroke: var(--subject-color);
+}
+
+.mgr-subject-chart .mgr-subject-dot {
+    fill: var(--subject-color);
+    animation-delay: calc(.4s + var(--dot-order, 0) * 60ms);
+}
+
+.mgr-subject-chart-dates {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 2px;
+    font-size: var(--font-size-12);
+    color: rgb(var(--text-color-alt));
+}
+
+.mgr-subject-chart .mgr-chart-legend span.mine::before {
+    background-color: var(--subject-color);
+}
+
+.mgr-sheet-grades {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.mgr-sheet-grades li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgb(var(--background-color-0), .4);
+    animation: mgr-rise-in .45s var(--timing-function-spring-effect) both;
+    animation-delay: calc(250ms + var(--order, 0) * 35ms);
+}
+
+.mgr-sheet-grade-text {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.mgr-sheet-grade-name {
+    font-size: var(--font-size-14);
+    font-weight: var(--font-weight-semi-bold);
+    color: rgb(var(--text-color-main));
+    overflow-wrap: anywhere;
+}
+
+.mgr-sheet-grade-meta {
+    font-size: var(--font-size-12);
+    color: rgb(var(--text-color-alt));
+}
+
+.mgr-sheet-teachers,
+.mgr-sheet-appreciation {
+    font-size: var(--font-size-14);
+    line-height: 1.4;
+    color: rgb(var(--text-color-main));
+}
+
+.mgr-sheet-appreciation {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-left: 3px solid var(--subject-color);
+    border-radius: 8px;
+    background: rgb(var(--background-color-0), .4);
+}
+
+@keyframes mgr-sheet-in {
+    from { translate: 0 100%; }
+    to { translate: 0 0; }
+}
+
+@keyframes mgr-sheet-out {
+    from { translate: 0 0; }
+    to { translate: 0 100%; }
+}
+
+@keyframes mgr-sheet-fade-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
