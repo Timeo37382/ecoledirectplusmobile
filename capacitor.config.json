@@ -16,8 +16,7 @@
             "presentationOptions": []
         },
         "SystemBars": {
-            "insetsHandling": "css",
-            "initialViewportFitValueHint": "cover"
+            "insetsHandling": "disable"
         }
     }
 }
