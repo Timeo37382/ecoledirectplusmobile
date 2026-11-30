@@ -400,3 +400,33 @@
     flex: 1 1 auto;
     max-width: none;
 }
+
+/* - - - Arrivee des notes une fois chargees (comme l'accueil) - - -
+ * Les notes de chaque matiere sortent une par une avec un pop, juste apres
+ * l'arrivee de la carte ; la moyenne de la matiere suit. */
+.mobile-grades-view .mgr-grades > * {
+    animation: mgr-grade-pop .45s var(--timing-function-spring-effect) backwards;
+    animation-delay: calc(180ms + var(--order, 0) * 40ms);
+}
+
+.mobile-grades-view .mgr-grades > :nth-child(2) { animation-delay: calc(220ms + var(--order, 0) * 40ms); }
+.mobile-grades-view .mgr-grades > :nth-child(3) { animation-delay: calc(260ms + var(--order, 0) * 40ms); }
+.mobile-grades-view .mgr-grades > :nth-child(4) { animation-delay: calc(300ms + var(--order, 0) * 40ms); }
+.mobile-grades-view .mgr-grades > :nth-child(5) { animation-delay: calc(340ms + var(--order, 0) * 40ms); }
+.mobile-grades-view .mgr-grades > :nth-child(n+6) { animation-delay: calc(380ms + var(--order, 0) * 40ms); }
+
+.mobile-grades-view .mgr-subject-average {
+    animation: mgr-grade-pop .5s var(--timing-function-spring-effect) backwards;
+    animation-delay: calc(140ms + var(--order, 0) * 40ms);
+}
+
+.mobile-grades-view .mgr-hero-class,
+.mobile-grades-view .mgr-delta {
+    animation: mgr-rise-in .5s var(--timing-function-spring-effect) .25s backwards;
+}
+
+@keyframes mgr-grade-pop {
+    0% { opacity: 0; scale: .5; }
+    60% { opacity: 1; scale: 1.12; }
+    100% { scale: 1; }
+}

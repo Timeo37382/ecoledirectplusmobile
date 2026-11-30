@@ -315,3 +315,38 @@
     margin-bottom: 14px;
     gap: 14px;
 }
+
+/* - - - Arrivee du contenu une fois charge (comme l'accueil) - - -
+ * Un devoir dont le detail vient d'arriver, les pastilles des jours de la
+ * bande, le compteur et les prochains controles apparaissent avec un fondu,
+ * une petite montee et un rebond. Seulement le depart de l'animation :
+ * l'arrivee reprend le style normal de l'element. */
+.mobile-homeworks .mhw-task-card .detailed-task,
+.mobile-homeworks .mhw-upcoming .upcoming-assignments,
+.mobile-homeworks .mhw-empty {
+    animation: mhw-content-in .55s var(--timing-function-spring-effect) backwards;
+    animation-delay: calc(var(--order, 0) * 60ms);
+}
+
+.mobile-homeworks .mhw-upcoming .upcoming-assignments:nth-child(2) { animation-delay: 60ms; }
+.mobile-homeworks .mhw-upcoming .upcoming-assignments:nth-child(3) { animation-delay: 120ms; }
+.mobile-homeworks .mhw-upcoming .upcoming-assignments:nth-child(n+4) { animation-delay: 180ms; }
+
+/* Pastille d'un jour qui recoit ses devoirs : petit pop. */
+.mobile-homeworks .mhw-day-dot:is(.task, .test, .done) {
+    animation: mhw-dot-pop .45s var(--timing-function-spring-effect) backwards;
+}
+
+.mobile-homeworks .mhw-progress {
+    animation: mhw-dot-pop .5s var(--timing-function-spring-effect) .1s backwards;
+}
+
+@keyframes mhw-content-in {
+    from { opacity: 0; translate: 0 12px; scale: .97; }
+}
+
+@keyframes mhw-dot-pop {
+    0% { opacity: 0; scale: 0; }
+    60% { opacity: 1; scale: 1.3; }
+    100% { scale: 1; }
+}
