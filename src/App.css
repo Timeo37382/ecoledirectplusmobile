@@ -484,3 +484,21 @@ p.error-message a {
         scrollbar-size: auto;
     }
 }
+
+/* Ecran tactile : pas de "double toucher pour zoomer". Sur iPhone, deux
+   touchers rapides (ex. un mail, un bouton du menu du bas) etaient pris pour
+   un debut de zoom et le clic etait perdu ; Safari attendait aussi ~300 ms
+   avant chaque clic. Le zoom a deux doigts reste possible. */
+html,
+a,
+button,
+label,
+input,
+select,
+textarea,
+summary,
+[role="button"],
+[role="tab"],
+[tabindex] {
+    touch-action: manipulation;
+}
