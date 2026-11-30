@@ -10,7 +10,7 @@
 import { afterEach, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-import friendsHandler, { normalizeCode, validDisplayName } from "../api/friends.js";
+import friendsHandler, { normalizeCode, sanitizeSnapshot, validDisplayName } from "../api/friends.js";
 
 const REDIS_URL = "https://fake-redis.test";
 const realFetch = globalThis.fetch;
@@ -68,10 +68,10 @@ afterEach(() => {
     process.env = { ...savedEnv };
 });
 
-async function call(action, { method = "POST", body, headers = {} } = {}) {
+async function call(action, { method = "POST", body, headers = {}, query = {} } = {}) {
     const req = {
         method,
-        query: { action },
+        query: { action, ...query },
         headers: { origin: "https://ecoledirectplusmobile.vercel.app", host: "ecoledirectplusmobile.vercel.app", ...headers },
         // Vercel fournit toujours un corps (vide = {}) pour un POST JSON.
         body: body ?? (method === "POST" ? {} : undefined),
@@ -191,5 +191,73 @@ describe("amis : serveur", () => {
         const a = await register("1001", "Tim C.");
         const res = await call("settings", { headers: { "x-edp-friends": a.session }, body: { share: { timetable: false, homework: true, grades: true } } });
         assert.deepEqual(res.payload.profile.share, { timetable: false, homework: true, grades: true });
+    });
+});
+
+describe("amis : partage", () => {
+    const TIMETABLE = [
+        { date: "2026-12-01", start: "08:00", end: "09:00", subject: "Maths", room: "B12", color: "#ff8800", teacher: "M. X" },
+        { date: "2026-12-01", start: "09:00", end: "10:00", subject: "Anglais", room: "C3" },
+    ];
+
+    async function friendsPair() {
+        const a = await register("1001", "Tim C.");
+        const b = await register("1002", "Léa M.");
+        await call("request", { headers: { "x-edp-friends": b.session }, body: { code: a.profile.code } });
+        await call("respond", { headers: { "x-edp-friends": a.session }, body: { userId: b.profile.userId, accept: true } });
+        return { a, b };
+    }
+
+    test("nettoyage : champs inattendus retires, valeurs bornees", () => {
+        const clean = sanitizeSnapshot({
+            timetable: [...TIMETABLE, { date: "hier", start: "8h", end: "9h", subject: "x" }],
+            homework: [{ date: "2026-12-02", subject: "<b>SVT</b>", test: true, content: "secret" }],
+            grades: { period: "Trimestre 1", general: "14,5", subjects: [{ name: "Maths", average: 25, grades: [1, 2] }] },
+            password: "non",
+        });
+        assert.equal(clean.timetable.length, 2);
+        assert.equal(clean.timetable[0].teacher, undefined);
+        assert.equal(clean.homework[0].content, undefined);
+        assert.equal(clean.homework[0].subject.includes("<"), false);
+        assert.equal(clean.grades.general, 14.5);
+        assert.equal(clean.grades.subjects[0].average, null);
+        assert.equal(clean.password, undefined);
+    });
+
+    test("un ami voit ce qui est partage, avec les cours en commun", async () => {
+        const { a, b } = await friendsPair();
+        await call("publish", { headers: { "x-edp-friends": a.session }, body: { timetable: TIMETABLE, homework: [{ date: "2026-12-02", subject: "SVT", test: true }], grades: { period: "T1", general: 15, subjects: [] } } });
+        await call("publish", { headers: { "x-edp-friends": b.session }, body: { timetable: [TIMETABLE[0]] } });
+
+        const seen = await call("friend", { method: "GET", headers: { "x-edp-friends": b.session }, query: { userId: a.profile.userId } });
+        assert.equal(seen.statusCode, 200, JSON.stringify(seen.payload));
+        assert.equal(seen.payload.friend.name, "Tim C.");
+        assert.equal(seen.payload.timetable.data.length, 2);
+        assert.equal(seen.payload.timetable.data[0].common, true);
+        assert.equal(seen.payload.timetable.data[1].common, undefined);
+        assert.equal(seen.payload.homework.data[0].subject, "SVT");
+        // moyennes non partagees par defaut : ni stockees ni renvoyees
+        assert.equal(seen.payload.grades, undefined);
+    });
+
+    test("arreter de partager efface la partie", async () => {
+        const { a, b } = await friendsPair();
+        await call("publish", { headers: { "x-edp-friends": a.session }, body: { timetable: TIMETABLE } });
+        await call("settings", { headers: { "x-edp-friends": a.session }, body: { share: { timetable: false, homework: true, grades: false } } });
+        const seen = await call("friend", { method: "GET", headers: { "x-edp-friends": b.session }, query: { userId: a.profile.userId } });
+        assert.equal(seen.payload.timetable, undefined);
+        // reactiver ne fait pas revenir l'ancien apercu
+        await call("settings", { headers: { "x-edp-friends": a.session }, body: { share: { timetable: true, homework: true, grades: false } } });
+        const again = await call("friend", { method: "GET", headers: { "x-edp-friends": b.session }, query: { userId: a.profile.userId } });
+        assert.equal(again.payload.timetable, undefined);
+    });
+
+    test("un inconnu ne peut pas lire l'apercu", async () => {
+        const a = await register("1001", "Tim C.");
+        const b = await register("1002", "Léa M.");
+        await call("publish", { headers: { "x-edp-friends": a.session }, body: { timetable: TIMETABLE } });
+        const res = await call("friend", { method: "GET", headers: { "x-edp-friends": b.session }, query: { userId: a.profile.userId } });
+        assert.equal(res.statusCode, 404);
+        assert.equal(res.payload.timetable, undefined);
     });
 });

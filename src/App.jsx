@@ -24,6 +24,7 @@ import { NOTIFICATION_TYPES, buildSnapshot, diffSnapshots, readSnapshot, writeSn
 import { initNativePush, isServerPushActiveFor, kickServerCheckIfStale } from "./utils/push";
 import { syncNativeNotificationPermission } from "./utils/notifications";
 import { rememberDefaultSubjectColors } from "./utils/subjectColors";
+import { shareGradesWithFriends, shareTimetableWithFriends } from "./utils/friendsShare";
 import { apiRoot, bodyContentType, isProxyTransport, setTransport, TRANSPORT, SESSION_IDENTITY, SESSION_IDENTITY_HEADER, MOBILE_API_VERSION, setSessionIdentity } from "./utils/api";
 import EdpuLogo from "./components/graphics/EdpuLogo";
 import { tr } from "date-fns/locale";
@@ -3516,6 +3517,56 @@ export default function App({ edpFetch }) {
             apply();
         }
     }
+
+    /* ################################ AMIS : CE QUE JE PARTAGE ################################ */
+
+    // Dernieres versions (jeton qui tourne a chaque requete EcoleDirecte).
+    const friendsShareRefs = useRef({});
+    friendsShareRefs.current = {
+        fetchTimetable,
+        session: { token: tokenState, token2fa: token2faState, setToken: setTokenState },
+        sortedGrades: userData?.[activeAccount]?.sortedGrades,
+        activePeriod: userData?.[activeAccount]?.activePeriod,
+    };
+
+    // Page Amis ouverte ou partage modifie : on publie sans attendre.
+    useEffect(() => {
+        const account = accountsListState[activeAccount];
+        if (!isLoggedIn || !account) return undefined;
+        const onShareChange = (event) => {
+            const force = event.detail?.force === true;
+            const { fetchTimetable: fetchNow, session, sortedGrades, activePeriod } = friendsShareRefs.current;
+            shareTimetableWithFriends(account, session, ({ startDate, endDate }) => fetchNow({ startDate, endDate }), { force }).catch(() => {});
+            if (sortedGrades) shareGradesWithFriends(account, session, sortedGrades, activePeriod, { force }).catch(() => {});
+        };
+        window.addEventListener("edp-friends-share", onShareChange);
+        return () => window.removeEventListener("edp-friends-share", onShareChange);
+    }, [isLoggedIn, activeAccount]);
+
+    // Emploi du temps et devoirs : peu apres la connexion (au plus toutes les 2 h).
+    useEffect(() => {
+        const account = accountsListState[activeAccount];
+        if (!isLoggedIn || !account) return undefined;
+        const controller = new AbortController();
+        const timer = setTimeout(() => {
+            const { fetchTimetable: fetchNow, session } = friendsShareRefs.current;
+            shareTimetableWithFriends(account, session, ({ startDate, endDate }) => fetchNow({ startDate, endDate, controller }))
+                .catch(() => {});
+        }, 6000);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [isLoggedIn, activeAccount]);
+
+    // Moyennes : des qu'elles sont chargees (aucune requete EcoleDirecte en plus).
+    const sortedGradesForFriends = userData?.[activeAccount]?.sortedGrades;
+    const activePeriodForFriends = userData?.[activeAccount]?.activePeriod;
+    useEffect(() => {
+        const account = accountsListState[activeAccount];
+        if (!isLoggedIn || !account || !sortedGradesForFriends) return;
+        shareGradesWithFriends(account, friendsShareRefs.current.session, sortedGradesForFriends, activePeriodForFriends).catch(() => {});
+    }, [isLoggedIn, activeAccount, sortedGradesForFriends, activePeriodForFriends]);
 
     /* ################################ MODE D'AFFICHAGE ################################ */
 

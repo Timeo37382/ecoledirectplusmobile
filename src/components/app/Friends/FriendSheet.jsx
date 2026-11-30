@@ -1,0 +1,209 @@
+import { useEffect, useMemo, useState } from "react";
+import { differenceInCalendarDays, format, formatDistanceToNowStrict, parseISO } from "date-fns";
+import { fr } from "date-fns/locale";
+
+import { initials } from "../../../utils/friends";
+
+/**
+ * Fiche d'un ami : ce qu'il partage (emploi du temps avec nos cours en
+ * commun, devoirs a venir, moyennes de la periode). Les donnees viennent de
+ * l'apercu que son appli publie (api/friends.js, action "friend").
+ */
+
+function dayLabel(iso, short = false) {
+    const date = parseISO(iso);
+    const delta = differenceInCalendarDays(date, new Date());
+    if (delta === 0) return "Aujourd'hui";
+    if (delta === 1) return "Demain";
+    const label = format(date, short ? "EEE d" : "EEEE d MMMM", { locale: fr });
+    return label.charAt(0).toUpperCase() + label.slice(1).replace(".", "");
+}
+
+function updatedLabel(at) {
+    if (!at) return "";
+    return `mis à jour il y a ${formatDistanceToNowStrict(new Date(at), { locale: fr })}`;
+}
+
+function formatAverage(value) {
+    return typeof value === "number" ? Number(value.toFixed(2)).toLocaleString("fr-FR") : "–";
+}
+
+function averageTone(value) {
+    if (typeof value !== "number") return "";
+    if (value >= 15) return " good";
+    if (value < 10) return " low";
+    return "";
+}
+
+function Timetable({ part }) {
+    const today = format(new Date(), "yyyy-MM-dd");
+    const days = useMemo(() => {
+        const map = new Map();
+        for (const course of part.data) {
+            if (course.date < today) continue;
+            if (!map.has(course.date)) map.set(course.date, []);
+            map.get(course.date).push(course);
+        }
+        return [...map.entries()];
+    }, [part, today]);
+    const [selected, setSelected] = useState(() => days[0]?.[0] ?? null);
+    const courses = days.find(([date]) => date === selected)?.[1] ?? [];
+    const common = part.data.filter((course) => course.common && course.date >= today).length;
+
+    if (days.length === 0) return <p className="fr-empty">Pas de cours prévu dans les prochains jours.</p>;
+
+    return (
+        <>
+            {common > 0 && <p className="fr-common-count">🤝 {common} cours en commun à venir</p>}
+            <div className="fr-days" role="tablist" aria-label="Jour">
+                {days.map(([date, list]) => (
+                    <button
+                        key={date}
+                        type="button"
+                        role="tab"
+                        aria-selected={date === selected}
+                        className={`fr-day${date === selected ? " active" : ""}${list.some((course) => course.common) ? " has-common" : ""}`}
+                        onClick={() => setSelected(date)}
+                    >
+                        {dayLabel(date, true)}
+                    </button>
+                ))}
+            </div>
+            <ol className="fr-courses" key={selected}>
+                {courses.map((course, index) => (
+                    <li
+                        key={`${course.start}-${index}`}
+                        className={`fr-course${course.cancelled ? " cancelled" : ""}${course.common ? " common" : ""}`}
+                        style={{ "--order": index, "--subject-color": course.color ?? "#5965d8" }}
+                    >
+                        <span className="fr-course-time">{course.start}<small>{course.end}</small></span>
+                        <span className="fr-course-body">
+                            <span className="fr-course-subject">{course.subject}</span>
+                            <span className="fr-course-meta">
+                                {course.cancelled ? "Annulé" : course.room}
+                                {course.common && <span className="fr-pill">En commun</span>}
+                            </span>
+                        </span>
+                    </li>
+                ))}
+            </ol>
+        </>
+    );
+}
+
+function Homework({ part }) {
+    const today = format(new Date(), "yyyy-MM-dd");
+    const days = useMemo(() => {
+        const map = new Map();
+        for (const item of part.data) {
+            if (item.date < today) continue;
+            if (!map.has(item.date)) map.set(item.date, []);
+            map.get(item.date).push(item);
+        }
+        return [...map.entries()].slice(0, 8);
+    }, [part, today]);
+
+    if (days.length === 0) return <p className="fr-empty">Aucun devoir à venir.</p>;
+
+    return (
+        <ul className="fr-homework">
+            {days.map(([date, items], index) => (
+                <li key={date} style={{ "--order": index }}>
+                    <span className="fr-homework-day">{dayLabel(date)}</span>
+                    <span className="fr-homework-items">
+                        {items.map((item) => (
+                            <span key={item.subject} className={`fr-homework-item${item.test ? " test" : ""}`}>
+                                {item.subject}{item.test && <span className="fr-pill test">Contrôle</span>}
+                            </span>
+                        ))}
+                    </span>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+function Grades({ part }) {
+    const { general, period, subjects } = part.data;
+    return (
+        <>
+            <div className="fr-general">
+                <span className={`fr-general-value${averageTone(general)}`}>{formatAverage(general)}</span>
+                <span className="fr-general-label">Moyenne générale{period ? ` · ${period}` : ""}</span>
+            </div>
+            <ul className="fr-averages">
+                {subjects.map((subject, index) => (
+                    <li key={`${subject.name}-${index}`} style={{ "--order": index }}>
+                        <span className="fr-average-name">{subject.name}</span>
+                        <span className={`fr-average-value${averageTone(subject.average)}`}>{formatAverage(subject.average)}</span>
+                    </li>
+                ))}
+            </ul>
+        </>
+    );
+}
+
+export default function FriendSheet({ friend, client, busy, onRemove, onClose }) {
+    const [data, setData] = useState(null);
+    const [error, setError] = useState("");
+    const [confirmRemove, setConfirmRemove] = useState(false);
+
+    useEffect(() => {
+        let cancelled = false;
+        client.friend(friend.userId)
+            .then((result) => { if (!cancelled) setData(result); })
+            .catch((failure) => { if (!cancelled) setError(failure.message); });
+        return () => { cancelled = true; };
+    }, [friend.userId]);
+
+    const sections = data ? [
+        data.share.timetable && { key: "timetable", title: "Emploi du temps", part: data.timetable, Component: Timetable },
+        data.share.homework && { key: "homework", title: "Devoirs", part: data.homework, Component: Homework },
+        data.share.grades && { key: "grades", title: "Moyennes", part: data.grades, Component: Grades },
+    ].filter(Boolean) : [];
+
+    return (
+        <div className="fr-sheet-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+            <section className="fr-sheet" role="dialog" aria-modal="true" aria-labelledby="fr-sheet-title">
+                <header className="fr-sheet-header">
+                    <span className="fr-avatar" aria-hidden="true">{initials(friend.name)}</span>
+                    <h2 id="fr-sheet-title">{friend.name}</h2>
+                    <button type="button" className="fr-sheet-close" onClick={onClose} aria-label="Fermer">✕</button>
+                </header>
+
+                <div className="fr-sheet-content">
+                    {error && <p className="fr-message error">{error}</p>}
+                    {!data && !error && (
+                        <>
+                            <div className="fr-sheet-skeleton" />
+                            <div className="fr-sheet-skeleton short" />
+                        </>
+                    )}
+                    {data && sections.length === 0 && (
+                        <p className="fr-empty">{friend.name} ne partage rien pour l'instant.</p>
+                    )}
+                    {sections.map(({ key, title, part, Component }, index) => (
+                        <section key={key} className="fr-share-block" style={{ "--order": index }}>
+                            <h3 className="fr-share-title">
+                                {title}
+                                {part?.at && <small>{updatedLabel(part.at)}</small>}
+                            </h3>
+                            {part ? <Component part={part} /> : <p className="fr-empty">Pas encore reçu : {friend.name} doit ouvrir EDP Mobile.</p>}
+                        </section>
+                    ))}
+
+                    {confirmRemove ? (
+                        <div className="fr-actions fr-remove-confirm">
+                            <button type="button" className="fr-button" onClick={() => setConfirmRemove(false)}>Annuler</button>
+                            <button type="button" className="fr-button danger-solid" disabled={busy} onClick={onRemove}>Retirer {friend.name}</button>
+                        </div>
+                    ) : (
+                        <button type="button" className="fr-button danger" disabled={busy} onClick={() => setConfirmRemove(true)}>
+                            Retirer de mes amis
+                        </button>
+                    )}
+                </div>
+            </section>
+        </div>
+    );
+}

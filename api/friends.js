@@ -18,6 +18,10 @@
  *   POST ?action=remove   { userId }        retire un ami ou annule / refuse une demande
  *   POST ?action=settings { share: { timetable, homework, grades } }
  *   POST ?action=new-code                   nouveau code (l'ancien ne marche plus)
+ *   POST ?action=publish  { timetable?, homework?, grades? }
+ *        apercu de ce que je partage, envoye par mon appli (seulement les
+ *        parties que j'ai choisi de partager ; le reste est ignore)
+ *   GET  ?action=friend&userId=X            ce que cet ami partage (amis seulement)
  *   POST ?action=delete                     supprime le profil et ses liens
  *
  * Confidentialite :
@@ -26,7 +30,10 @@
  * - nom affiche : "Prenom N." seulement ;
  * - la base ne contient pas l'identifiant EcoleDirecte en clair (hachage sale),
  *   ni jeton, ni mot de passe ;
- * - rien n'est journalise.
+ * - rien n'est journalise ;
+ * - l'apercu partage est reduit au strict necessaire (pas de profs, pas de
+ *   contenu des devoirs, pas de notes une par une), n'est lu que par les amis,
+ *   et une partie que l'on arrete de partager est effacee aussitot.
  */
 
 import { createHash, randomBytes, randomInt } from "node:crypto";
@@ -63,7 +70,12 @@ const keys = {
     friends: (id) => `${PREFIX}friends:${id}`,
     incoming: (id) => `${PREFIX}in:${id}`,
     outgoing: (id) => `${PREFIX}out:${id}`,
+    snapshot: (id) => `${PREFIX}snap:${id}`,
 };
+
+const SNAPSHOT_TTL_S = 30 * 86_400;
+const SHARE_PARTS = ["timetable", "homework", "grades"];
+const PUBLISH_LIMIT = { limit: 40, windowS: 10 * 60 };
 
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 
@@ -84,6 +96,81 @@ export function normalizeCode(input) {
 export function validDisplayName(name) {
     return typeof name === "string" && NAME_PATTERN.test(name.trim());
 }
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_PATTERN = /^\d{2}:\d{2}$/;
+
+function cleanText(value, max) {
+    return String(value ?? "").replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+function cleanAverage(value) {
+    const number = typeof value === "string" ? parseFloat(value.replace(",", ".")) : value;
+    return typeof number === "number" && Number.isFinite(number) && number >= 0 && number <= 20 ? Math.round(number * 100) / 100 : null;
+}
+
+/**
+ * Ne garde que les champs attendus, bornes en taille. Une partie absente ou
+ * invalide reste undefined (elle n'est alors pas modifiee).
+ */
+export function sanitizeSnapshot(body) {
+    const result = {};
+    if (Array.isArray(body?.timetable)) {
+        result.timetable = body.timetable.slice(0, 250).flatMap((course) => {
+            const date = String(course?.date ?? "");
+            const start = String(course?.start ?? "");
+            const end = String(course?.end ?? "");
+            if (!DATE_PATTERN.test(date) || !TIME_PATTERN.test(start) || !TIME_PATTERN.test(end)) return [];
+            const color = String(course?.color ?? "");
+            return [{
+                date,
+                start,
+                end,
+                subject: cleanText(course.subject, 60) || "Cours",
+                room: cleanText(course.room, 30),
+                cancelled: course.cancelled === true,
+                ...(/^#[0-9a-f]{6}$/i.test(color) ? { color } : {}),
+            }];
+        });
+    }
+    if (Array.isArray(body?.homework)) {
+        result.homework = body.homework.slice(0, 200).flatMap((item) => {
+            const date = String(item?.date ?? "");
+            if (!DATE_PATTERN.test(date)) return [];
+            return [{ date, subject: cleanText(item.subject, 60) || "Devoir", test: item.test === true }];
+        });
+    }
+    if (body?.grades && typeof body.grades === "object" && Array.isArray(body.grades.subjects)) {
+        result.grades = {
+            period: cleanText(body.grades.period, 40),
+            general: cleanAverage(body.grades.general),
+            subjects: body.grades.subjects.slice(0, 40).map((subject) => ({
+                name: cleanText(subject?.name, 60) || "Matière",
+                average: cleanAverage(subject?.average),
+            })),
+        };
+    }
+    return result;
+}
+
+async function readSnapshot(config, id) {
+    const raw = await redisCommand(config, ["GET", keys.snapshot(id)]);
+    try {
+        return raw ? JSON.parse(raw) : {};
+    } catch {
+        return {};
+    }
+}
+
+async function writeSnapshot(config, id, snapshot) {
+    if (SHARE_PARTS.some((part) => snapshot[part])) {
+        await redisCommand(config, ["SET", keys.snapshot(id), JSON.stringify(snapshot), "EX", String(SNAPSHOT_TTL_S)]);
+    } else {
+        await redisCommand(config, ["DEL", keys.snapshot(id)]);
+    }
+}
+
+const shareOf = (user) => ({ ...DEFAULT_SHARE, ...(user.share ?? {}) });
 
 async function readBody(req) {
     if (req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body)) return req.body;
@@ -156,7 +243,7 @@ async function mePayload(config, id, user) {
         redisCommand(config, ["SMEMBERS", keys.outgoing(id)]),
     ]);
     return {
-        profile: { userId: id, name: user.name, code: user.code, share: { ...DEFAULT_SHARE, ...(user.share ?? {}) } },
+        profile: { userId: id, name: user.name, code: user.code, share: shareOf(user) },
         friends: await profilesOf(config, friends),
         incoming: await profilesOf(config, incoming),
         outgoing: await profilesOf(config, outgoing),
@@ -257,6 +344,31 @@ export default async function handler(req, res) {
             return res.status(200).json({ code: 200, ...(await mePayload(config, me.id, me.user)) });
         }
 
+        if (action === "friend") {
+            const other = String(req.query?.userId ?? "");
+            if (!/^[A-Za-z0-9_-]{8,40}$/.test(other)) return res.status(400).json({ code: 400, message: "Demande incomplète." });
+            if (!(await redisCommand(config, ["SISMEMBER", keys.friends(me.id), other]))) {
+                return res.status(404).json({ code: 404, message: "Cette personne n'est pas dans tes amis." });
+            }
+            const friend = await readUser(config, other);
+            if (!friend) return res.status(404).json({ code: 404, message: "Ce compte n'existe plus." });
+            const share = shareOf(friend);
+            const [theirs, mine] = await Promise.all([readSnapshot(config, other), readSnapshot(config, me.id)]);
+            const payload = { code: 200, friend: publicProfile(other, friend), share };
+            for (const part of SHARE_PARTS) {
+                if (share[part] && theirs[part]) payload[part] = { ...theirs[part] };
+            }
+            // Cours en commun : meme jour, meme heure, meme matiere dans mon propre emploi du temps.
+            if (payload.timetable && mine.timetable) {
+                const slot = (course) => `${course.date} ${course.start} ${course.subject.toLowerCase()}`;
+                const own = new Set(mine.timetable.data.filter((course) => !course.cancelled).map(slot));
+                payload.timetable.data = payload.timetable.data.map((course) => (
+                    !course.cancelled && own.has(slot(course)) ? { ...course, common: true } : course
+                ));
+            }
+            return res.status(200).json(payload);
+        }
+
         if (req.method !== "POST") {
             res.setHeader("Allow", "POST");
             return res.status(405).json({ code: 405, message: "Méthode non autorisée." });
@@ -314,7 +426,35 @@ export default async function handler(req, res) {
                 grades: share.grades === true,
             };
             await writeUser(config, me.id, me.user);
+            // Ce que l'on ne partage plus est efface tout de suite.
+            const snapshot = await readSnapshot(config, me.id);
+            let changed = false;
+            for (const part of SHARE_PARTS) {
+                if (!me.user.share[part] && snapshot[part]) {
+                    delete snapshot[part];
+                    changed = true;
+                }
+            }
+            if (changed) await writeSnapshot(config, me.id, snapshot);
             return res.status(200).json({ code: 200, ...(await mePayload(config, me.id, me.user)) });
+        }
+
+        if (action === "publish") {
+            if (await isRateLimited(redisCommand, config, "friends-pub", me.id, PUBLISH_LIMIT.limit, PUBLISH_LIMIT.windowS)) {
+                return res.status(429).json({ code: 429, message: "Trop de mises à jour. Réessaie plus tard." });
+            }
+            const share = shareOf(me.user);
+            const incoming = sanitizeSnapshot(body);
+            const snapshot = await readSnapshot(config, me.id);
+            for (const part of SHARE_PARTS) {
+                if (!share[part]) {
+                    delete snapshot[part];
+                } else if (incoming[part] !== undefined) {
+                    snapshot[part] = { data: incoming[part], at: Date.now() };
+                }
+            }
+            await writeSnapshot(config, me.id, snapshot);
+            return res.status(200).json({ code: 200, share });
         }
 
         if (action === "new-code") {
@@ -333,7 +473,7 @@ export default async function handler(req, res) {
                 await unlink(config, me.id, other);
             }
             await Promise.all([
-                redisCommand(config, ["DEL", keys.user(me.id), keys.friends(me.id), keys.incoming(me.id), keys.outgoing(me.id)]),
+                redisCommand(config, ["DEL", keys.user(me.id), keys.friends(me.id), keys.incoming(me.id), keys.outgoing(me.id), keys.snapshot(me.id)]),
                 me.user.code ? redisCommand(config, ["DEL", keys.code(me.user.code)]) : null,
             ]);
             return res.status(200).json({ code: 200, deleted: true });

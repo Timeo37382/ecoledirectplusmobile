@@ -5,6 +5,7 @@ import qrcode from "qrcode-generator";
 import { formatFriendCode, friendsClient, initials, inviteLink } from "../../../utils/friends";
 import { EdpDevice, isNativeApp } from "../../../utils/native";
 import Switch from "../../generic/UserInputs/Switch";
+import FriendSheet from "./FriendSheet";
 import QrScanner from "./QrScanner";
 
 import "./Friends.css";
@@ -14,8 +15,9 @@ import "./Friends.css";
  *
  * On s'ajoute uniquement avec un code ami, son QR code ou un lien
  * d'invitation (aucune recherche par nom) ; toute demande doit etre acceptee.
- * Nom affiche : "Prénom N." seulement. Ce qu'on partage se regle ici (le
- * contenu partage arrive dans une prochaine etape).
+ * Nom affiche : "Prénom N." seulement. Ce qu'on partage se regle ici ;
+ * l'apercu partage est envoye par App.jsx (utils/friendsShare.js) et se lit
+ * dans la fiche de chaque ami (FriendSheet).
  */
 
 function QrCode({ text }) {
@@ -61,6 +63,13 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
     const [scanning, setScanning] = useState(false);
     const inviteHandled = useRef(false);
 
+    // Partage choisi, garde sur l'appareil : App.jsx publie l'apercu en consequence.
+    const announceShare = (result, force = false) => {
+        if (!result?.profile || !account) return;
+        localStorage.setItem(`edp-friends-share-${account.id}`, JSON.stringify(result.profile.share));
+        window.dispatchEvent(new CustomEvent("edp-friends-share", { detail: { force } }));
+    };
+
     const run = async (label, action, success) => {
         setBusy(label);
         setMessage(null);
@@ -79,7 +88,10 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
 
     useEffect(() => {
         if (!client || !isLoggedIn) return;
-        client.me().then(setData).catch((failure) => setError(failure.message));
+        client.me().then((result) => {
+            setData(result);
+            announceShare(result);
+        }).catch((failure) => setError(failure.message));
     }, [client, isLoggedIn]);
 
     // Lien d'invitation : /app/friends?ami=CODE -> demande envoyee.
@@ -138,7 +150,8 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
         )).then((result) => { if (result) setCodeInput(""); });
     };
 
-    const setShare = (field, value) => run("share", () => client.settings({ ...profile.share, [field]: value }));
+    const setShare = (field, value) => run("share", () => client.settings({ ...profile.share, [field]: value }))
+        .then((result) => announceShare(result, value));
 
     const handleScannedQr = (text) => {
         // Le QR code contient l'URL complète (ex: https://…/app/friends?ami=CODE).
@@ -297,24 +310,13 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
             )}
 
             {openFriend && (
-                <div className="fr-sheet-backdrop" onClick={(event) => { if (event.target === event.currentTarget) setOpenFriend(null); }}>
-                    <section className="fr-sheet" role="dialog" aria-modal="true" aria-labelledby="fr-sheet-title">
-                        <header className="fr-sheet-header">
-                            <Avatar name={openFriend.name} />
-                            <h2 id="fr-sheet-title">{openFriend.name}</h2>
-                            <button type="button" className="fr-sheet-close" onClick={() => setOpenFriend(null)} aria-label="Fermer">✕</button>
-                        </header>
-                        <p className="fr-hint">Bientôt ici : son emploi du temps, vos cours en commun, ses devoirs et ses moyennes s'il les partage.</p>
-                        <button
-                            type="button"
-                            className="fr-button danger"
-                            disabled={busy !== ""}
-                            onClick={() => run("remove", () => client.remove(openFriend.userId), `${openFriend.name} n'est plus dans tes amis.`).then(() => setOpenFriend(null))}
-                        >
-                            Retirer de mes amis
-                        </button>
-                    </section>
-                </div>
+                <FriendSheet
+                    friend={openFriend}
+                    client={client}
+                    busy={busy !== ""}
+                    onClose={() => setOpenFriend(null)}
+                    onRemove={() => run("remove", () => client.remove(openFriend.userId), `${openFriend.name} n'est plus dans tes amis.`).then(() => setOpenFriend(null))}
+                />
             )}
         </div>
     );

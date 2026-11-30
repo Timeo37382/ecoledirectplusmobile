@@ -16,6 +16,11 @@ export function friendDisplayName(account) {
     return firstName && initial ? `${firstName} ${initial}.` : "";
 }
 
+/** Ce compte a-t-il deja ouvert les Amis sur cet appareil ? */
+export function hasFriendsSession(accountId) {
+    return !!localStorage.getItem(sessionKey(accountId));
+}
+
 export function formatFriendCode(code) {
     return code ? `${code.slice(0, 4)}-${code.slice(4)}` : "";
 }
@@ -91,6 +96,8 @@ export function friendsClient(account, session) {
         remove: (userId) => authed("remove", { body: { userId } }),
         settings: (share) => authed("settings", { body: { share } }),
         newCode: () => authed("new-code"),
+        publish: (parts) => authed("publish", { body: parts }),
+        friend: (userId) => authed(`friend&userId=${encodeURIComponent(userId)}`, { method: "GET" }),
         deleteProfile: async () => {
             const data = await authed("delete");
             localStorage.removeItem(storageKey);
