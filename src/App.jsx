@@ -42,6 +42,7 @@ const Settings = lazy(() => import("./components/app/CoreApp").then((module) => 
 const Account = lazy(() => import("./components/app/CoreApp").then((module) => { return { default: module.Account } }));
 const SchoolLife = lazy(() => import("./components/app/CoreApp").then((module) => { return { default: module.SchoolLife } }));
 const Documents = lazy(() => import("./components/app/CoreApp").then((module) => { return { default: module.Documents } }));
+const Friends = lazy(() => import("./components/app/CoreApp").then((module) => { return { default: module.Friends } }));
 const Feedback = lazy(() => import("./components/app/CoreApp").then((module) => { return { default: module.Feedback } }));
 const LoginBottomSheet = lazy(() => import("./components/app/CoreApp").then((module) => { return { default: module.LoginBottomSheet } }));
 
@@ -3647,6 +3648,14 @@ export default function App({ edpFetch }) {
                         {
                             element: <Account activeAccount={activeAccount} />,
                             path: ":userId/account"
+                        },
+                        {
+                            element: <Navigate to={`/app/${activeAccount}/friends`} replace={true} />,
+                            path: "friends",
+                        },
+                        {
+                            element: <Friends account={accountsListState[activeAccount]} token={tokenState} token2fa={token2faState} setToken={setTokenState} isLoggedIn={isLoggedIn} />,
+                            path: ":userId/friends"
                         },
                         {
                             element: <Navigate to={`/app/${activeAccount}/school-life`} replace={true} />,

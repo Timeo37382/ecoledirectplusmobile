@@ -325,3 +325,10 @@
 #account-selector .options-container .links a:active {
     scale: .96;
 }
+
+/* Amis : sur toute la largeur, sous Vie scolaire et Documents. */
+#account-selector .options-container .links #friends-page {
+    grid-column: 1 / -1;
+    --menu-delay: 230ms;
+}
+#account-selector .options-container .links #friends-page svg { scale: 1.15 }

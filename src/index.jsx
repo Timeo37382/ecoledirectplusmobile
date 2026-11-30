@@ -8,6 +8,17 @@ import { installIosTapFix } from "./utils/iosTapFix";
 // iPhone : un toucher net produit toujours un clic (voir utils/iosTapFix.js).
 installIosTapFix();
 
+// Lien d'invitation d'un ami (?ami=CODE) : garde jusqu'a la page Amis, meme
+// s'il faut d'abord se connecter (voir components/app/Friends).
+try {
+    const pendingFriendCode = new URLSearchParams(window.location.search).get("ami");
+    if (pendingFriendCode && /^[A-Za-z0-9-]{6,12}$/.test(pendingFriendCode)) {
+        localStorage.setItem("edp-pending-friend-code", pendingFriendCode);
+    }
+} catch {
+    // stockage indisponible : le lien marchera seulement si deja connecte
+}
+
 // Appli Android (APK) : pas de zoom a deux doigts, comme une appli native.
 // (Le site dans un navigateur garde le zoom, utile pour l'accessibilite.)
 if (window.Capacitor?.isNativePlatform?.()) {

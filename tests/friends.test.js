@@ -1,0 +1,195 @@
+/**
+ * Tests du serveur des amis (api/friends.js).
+ *
+ *   node --test tests/
+ *
+ * Aucun appel reseau reel : faux EcoleDirecte (timeline) et fausse base
+ * Upstash en memoire.
+ */
+
+import { afterEach, beforeEach, describe, test } from "node:test";
+import assert from "node:assert/strict";
+
+import friendsHandler, { normalizeCode, validDisplayName } from "../api/friends.js";
+
+const REDIS_URL = "https://fake-redis.test";
+const realFetch = globalThis.fetch;
+const savedEnv = { ...process.env };
+
+function makeRedis() {
+    const data = new Map();
+    const sets = new Map();
+    const set = (key) => { if (!sets.has(key)) sets.set(key, new Set()); return sets.get(key); };
+    return {
+        run([cmd, ...args]) {
+            switch (cmd) {
+                case "GET": return data.get(args[0]) ?? null;
+                case "SET":
+                    if (args.includes("NX") && data.has(args[0])) return null;
+                    data.set(args[0], args[1]);
+                    return "OK";
+                case "DEL": args.forEach((key) => { data.delete(key); sets.delete(key); }); return args.length;
+                case "INCR": { const next = Number(data.get(args[0]) ?? 0) + 1; data.set(args[0], String(next)); return next; }
+                case "EXPIRE": return 1;
+                case "SADD": args.slice(1).forEach((value) => set(args[0]).add(value)); return 1;
+                case "SREM": sets.get(args[0])?.delete(args[1]); return 1;
+                case "SMEMBERS": return [...(sets.get(args[0]) ?? [])];
+                case "SISMEMBER": return sets.get(args[0])?.has(args[1]) ? 1 : 0;
+                case "SCARD": return sets.get(args[0])?.size ?? 0;
+                default: throw new Error(`commande inattendue ${cmd}`);
+            }
+        },
+    };
+}
+
+let redis;
+const OWNERS = { "1001": "token-a", "1002": "token-b" };
+
+beforeEach(() => {
+    redis = makeRedis();
+    process.env.UPSTASH_REDIS_REST_URL = REDIS_URL;
+    process.env.UPSTASH_REDIS_REST_TOKEN = "test-redis-token";
+    globalThis.fetch = async (url, init = {}) => {
+        const href = String(url);
+        if (href.startsWith(REDIS_URL)) {
+            return new Response(JSON.stringify({ result: redis.run(JSON.parse(init.body)) }), { status: 200 });
+        }
+        const match = href.match(/eleves\/(\d+)\/timeline\.awp/);
+        if (match) {
+            const ok = OWNERS[match[1]] && init.headers["X-Token"] === OWNERS[match[1]];
+            return new Response(JSON.stringify(ok ? { code: 200, token: init.headers["X-Token"] } : { code: 525 }), { status: 200 });
+        }
+        throw new Error(`appel reseau inattendu : ${href}`);
+    };
+});
+
+afterEach(() => {
+    globalThis.fetch = realFetch;
+    process.env = { ...savedEnv };
+});
+
+async function call(action, { method = "POST", body, headers = {} } = {}) {
+    const req = {
+        method,
+        query: { action },
+        headers: { origin: "https://ecoledirectplusmobile.vercel.app", host: "ecoledirectplusmobile.vercel.app", ...headers },
+        // Vercel fournit toujours un corps (vide = {}) pour un POST JSON.
+        body: body ?? (method === "POST" ? {} : undefined),
+    };
+    const res = {
+        statusCode: 200,
+        headers: {},
+        payload: null,
+        setHeader(name, value) { this.headers[name.toLowerCase()] = value; },
+        status(code) { this.statusCode = code; return this; },
+        json(value) { this.payload = value; return this; },
+    };
+    await friendsHandler(req, res);
+    return res;
+}
+
+async function register(accountId, name) {
+    const res = await call("register", { headers: { "x-token": OWNERS[accountId] }, body: { accountId, displayName: name } });
+    assert.equal(res.statusCode, 200, JSON.stringify(res.payload));
+    return res.payload;
+}
+
+describe("amis : formats", () => {
+    test("nom affiche : Prénom N. seulement", () => {
+        assert.equal(validDisplayName("Timéo C."), true);
+        assert.equal(validDisplayName("Jean-Paul É."), true);
+        assert.equal(validDisplayName("Timéo COUSSEGAL"), false);
+        assert.equal(validDisplayName("<b>x</b> Y."), false);
+    });
+
+    test("code : formats acceptes, lien d'invitation", () => {
+        assert.equal(normalizeCode("abcd-2345"), "ABCD2345");
+        assert.equal(normalizeCode("https://x.app/app/friends?ami=ABCD-2345"), "ABCD2345");
+        assert.equal(normalizeCode("ABCD-0000"), null); // 0 exclu de l'alphabet
+        assert.equal(normalizeCode("ABC"), null);
+    });
+});
+
+describe("amis : serveur", () => {
+    test("inscription refusee sans session EcoleDirecte valide", async () => {
+        const res = await call("register", { headers: { "x-token": "faux" }, body: { accountId: "1001", displayName: "Tim C." } });
+        assert.equal(res.statusCode, 403);
+    });
+
+    test("nom refuse s'il n'est pas au format Prénom N.", async () => {
+        const res = await call("register", { headers: { "x-token": OWNERS["1001"] }, body: { accountId: "1001", displayName: "Tim COUSSEGAL" } });
+        assert.equal(res.statusCode, 400);
+    });
+
+    test("origine etrangere refusee", async () => {
+        const res = await call("me", { method: "GET", headers: { origin: "https://evil.example" } });
+        assert.equal(res.statusCode, 403);
+    });
+
+    test("sans cle de session : 401", async () => {
+        const res = await call("me", { method: "GET" });
+        assert.equal(res.statusCode, 401);
+    });
+
+    test("parcours complet : demande, acceptation, retrait", async () => {
+        const a = await register("1001", "Tim C.");
+        const b = await register("1002", "Léa M.");
+        assert.match(a.profile.code, /^[A-Z2-9]{8}$/);
+        assert.deepEqual(a.profile.share, { timetable: true, homework: true, grades: false });
+
+        // propre code refuse, code inconnu refuse
+        assert.equal((await call("request", { headers: { "x-edp-friends": a.session }, body: { code: a.profile.code } })).statusCode, 400);
+        assert.equal((await call("request", { headers: { "x-edp-friends": a.session }, body: { code: "ZZZZ-ZZZZ" } })).statusCode, 404);
+
+        // B demande A avec un lien
+        const asked = await call("request", { headers: { "x-edp-friends": b.session }, body: { code: `https://x/app/friends?ami=${a.profile.code}` } });
+        assert.equal(asked.payload.status, "requested");
+        assert.deepEqual(asked.payload.outgoing.map((p) => p.name), ["Tim C."]);
+
+        const seen = await call("me", { method: "GET", headers: { "x-edp-friends": a.session } });
+        assert.deepEqual(seen.payload.incoming.map((p) => p.name), ["Léa M."]);
+        // seul le nom "Prénom N." est expose
+        assert.deepEqual(Object.keys(seen.payload.incoming[0]).sort(), ["name", "userId"]);
+
+        const accepted = await call("respond", { headers: { "x-edp-friends": a.session }, body: { userId: seen.payload.incoming[0].userId, accept: true } });
+        assert.deepEqual(accepted.payload.friends.map((p) => p.name), ["Léa M."]);
+        assert.equal(accepted.payload.incoming.length, 0);
+        const bSide = await call("me", { method: "GET", headers: { "x-edp-friends": b.session } });
+        assert.deepEqual(bSide.payload.friends.map((p) => p.name), ["Tim C."]);
+        assert.equal(bSide.payload.outgoing.length, 0);
+
+        // A retire B : plus amis des deux cotes
+        await call("remove", { headers: { "x-edp-friends": a.session }, body: { userId: seen.payload.incoming[0].userId } });
+        const after = await call("me", { method: "GET", headers: { "x-edp-friends": b.session } });
+        assert.equal(after.payload.friends.length, 0);
+    });
+
+    test("accepter une demande qui n'existe pas : refuse", async () => {
+        const a = await register("1001", "Tim C.");
+        const b = await register("1002", "Léa M.");
+        const res = await call("respond", { headers: { "x-edp-friends": a.session }, body: { userId: b.profile.userId, accept: true } });
+        assert.equal(res.statusCode, 404);
+    });
+
+    test("nouveau code : l'ancien ne marche plus", async () => {
+        const a = await register("1001", "Tim C.");
+        const b = await register("1002", "Léa M.");
+        const renewed = await call("new-code", { headers: { "x-edp-friends": a.session } });
+        assert.notEqual(renewed.payload.profile.code, a.profile.code);
+        const old = await call("request", { headers: { "x-edp-friends": b.session }, body: { code: a.profile.code } });
+        assert.equal(old.statusCode, 404);
+    });
+
+    test("meme compte sur deux appareils : meme profil", async () => {
+        const first = await register("1001", "Tim C.");
+        const second = await register("1001", "Tim C.");
+        assert.equal(second.profile.userId, first.profile.userId);
+        assert.notEqual(second.session, first.session);
+    });
+
+    test("reglages de partage", async () => {
+        const a = await register("1001", "Tim C.");
+        const res = await call("settings", { headers: { "x-edp-friends": a.session }, body: { share: { timetable: false, homework: true, grades: true } } });
+        assert.deepEqual(res.payload.profile.share, { timetable: false, homework: true, grades: true });
+    });
+});

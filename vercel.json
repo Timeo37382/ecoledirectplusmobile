@@ -3,7 +3,9 @@
     "framework": "vite",
     "buildCommand": "npm run build",
     "outputDirectory": "dist",
-    "regions": ["cdg1"],
+    "regions": [
+        "cdg1"
+    ],
     "functions": {
         "api/proxy.js": {
             "maxDuration": 30
@@ -16,6 +18,9 @@
         },
         "api/photo.js": {
             "maxDuration": 15
+        },
+        "api/friends.js": {
+            "maxDuration": 20
         }
     },
     "rewrites": [
@@ -36,7 +41,11 @@
             "destination": "/api/photo"
         },
         {
-            "source": "/((?!api/|edp-api/|edp-prefs|edp-push|edp-photo).*)",
+            "source": "/edp-friends",
+            "destination": "/api/friends"
+        },
+        {
+            "source": "/((?!api/|edp-api/|edp-prefs|edp-push|edp-photo|edp-friends).*)",
             "destination": "/index.html"
         }
     ],
@@ -44,29 +53,62 @@
         {
             "source": "/(.*)",
             "headers": [
-                { "key": "X-Content-Type-Options", "value": "nosniff" },
-                { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
-                { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-                { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
-                { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains" }
+                {
+                    "key": "X-Content-Type-Options",
+                    "value": "nosniff"
+                },
+                {
+                    "key": "X-Frame-Options",
+                    "value": "SAMEORIGIN"
+                },
+                {
+                    "key": "Referrer-Policy",
+                    "value": "strict-origin-when-cross-origin"
+                },
+                {
+                    "key": "Permissions-Policy",
+                    "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+                },
+                {
+                    "key": "Strict-Transport-Security",
+                    "value": "max-age=63072000; includeSubDomains"
+                }
             ]
         },
         {
             "source": "/edp-api/(.*)",
             "headers": [
-                { "key": "Cache-Control", "value": "no-store" }
+                {
+                    "key": "Cache-Control",
+                    "value": "no-store"
+                }
             ]
         },
         {
             "source": "/edp-prefs",
             "headers": [
-                { "key": "Cache-Control", "value": "no-store" }
+                {
+                    "key": "Cache-Control",
+                    "value": "no-store"
+                }
             ]
         },
         {
             "source": "/edp-push",
             "headers": [
-                { "key": "Cache-Control", "value": "no-store" }
+                {
+                    "key": "Cache-Control",
+                    "value": "no-store"
+                }
+            ]
+        },
+        {
+            "source": "/edp-friends",
+            "headers": [
+                {
+                    "key": "Cache-Control",
+                    "value": "no-store"
+                }
             ]
         }
     ]

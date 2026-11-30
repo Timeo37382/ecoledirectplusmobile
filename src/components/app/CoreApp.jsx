@@ -12,6 +12,7 @@ import Settings from "./Settings/Settings";
 import Account from "./Account/Account";
 import SchoolLife from "./SchoolLife/SchoolLife";
 import Documents from "./Documents/Documents";
+import Friends from "./Friends/Friends";
 import Feedback from "../Feedback/Feedback";
 import LoginBottomSheet from "../Login/LoginBottomSheet";
 
@@ -29,6 +30,7 @@ export { Settings };
 export { Account };
 export { SchoolLife };
 export { Documents };
+export { Friends };
 export { Feedback };
 export { LoginBottomSheet };
 

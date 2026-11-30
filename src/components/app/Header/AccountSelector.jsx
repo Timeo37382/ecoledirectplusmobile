@@ -13,6 +13,7 @@ import DropDownArrow from "../../graphics/DropDownArrow";
 import SettingsIcon from "../../graphics/SettingsIcon";
 import AccountIcon from "../../graphics/AccountIcon";
 import SchoolLifeIcon from "../../graphics/SchoolLifeIcon";
+import FriendsIcon from "../../graphics/FriendsIcon";
 import DocumentsIcon from "../../graphics/DocumentsIcon";
 import LogoutIcon from "../../graphics/LogoutIcon";
 
@@ -176,6 +177,7 @@ export default function AccountSelector({ accountsList, activeAccount, setActive
                             <Link to={`/app/${activeAccount}/account`} id="account-page" onClick={handleClose}><AccountIcon /> <span className="link-text">Profil</span></Link>
                             <Link to={`/app/${activeAccount}/school-life`} id="school-life-page" onClick={handleClose}><SchoolLifeIcon /> <span className="link-text">Vie scolaire</span></Link>
                             <Link to={`/app/${activeAccount}/documents`} id="documents-page" onClick={handleClose}><DocumentsIcon /> <span className="link-text">Documents</span></Link>
+                            <Link to={`/app/${activeAccount}/friends`} id="friends-page" onClick={handleClose}><FriendsIcon /> <span className="link-text">Amis</span></Link>
                         </div>
                         <div className="change-display-theme-shortcut">
                             <DisplayThemeController selected={settings.get("displayTheme")} onChange={(newValue) => settings.set("displayTheme", newValue)} fieldsetName="display-theme-shortcut" />

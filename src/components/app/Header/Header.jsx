@@ -241,6 +241,12 @@ export default function Header({ currentEDPVersion, accountsList, setActiveAccou
 
     // JSX
 
+    // Lien d'invitation d'un ami ouvert avant la connexion : page Amis.
+    useEffect(() => {
+        if (!isLoggedIn || !localStorage.getItem("edp-pending-friend-code")) return;
+        if (!location.pathname.endsWith("/friends")) navigate(`/app/${activeAccount}/friends`);
+    }, [isLoggedIn, activeAccount]);
+
     // Indicateur de l'onglet choisi : une pastille qui glisse d'un onglet a
     // l'autre (au lieu d'un fond qui saute). Position mesuree sur le bouton
     // choisi, animee en translate (GPU).
