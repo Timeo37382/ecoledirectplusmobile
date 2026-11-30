@@ -4,6 +4,7 @@ import { AppContext } from "../../../App";
 import { NOTIFICATION_TYPES, notificationPermission, requestNotificationPermission } from "../../../utils/notifications";
 import { getPushSubscription, pushSupported, sendServerTestPush, subscribePush } from "../../../utils/push";
 import { browserName, detectBrand, deviceSteps, DEVICE_BRANDS, isIOS, isStandalone } from "../../../utils/deviceGuide";
+import { brandFromNativeInfo, EdpDevice, isNativeApp, nativeDeviceInfo } from "../../../utils/native";
 
 import "../../generic/PopUps/InstallAppPopUp.css";
 import "./NotificationGuide.css";
@@ -52,9 +53,34 @@ export default function NotificationGuide() {
     const browser = browserName();
     const iosNeedsInstall = isIOS() && !isStandalone();
 
+    // Appli Android (APK) : boutons qui ouvrent directement les reglages.
+    const native = isNativeApp();
+    const [nativeInfo, setNativeInfo] = useState(null);
+    const refreshNativeInfo = () => nativeDeviceInfo().then((info) => {
+        if (!info) return;
+        setNativeInfo(info);
+        setBrand((old) => old ?? brandFromNativeInfo(info));
+    });
+
     useEffect(() => {
+        if (native) {
+            refreshNativeInfo();
+            return undefined;
+        }
         detectBrand().then(setBrand).catch(() => setBrand("android"));
+        return undefined;
     }, []);
+
+    // Retour des reglages du telephone : on relit leur etat.
+    useEffect(() => {
+        if (!native || !isVisible) return undefined;
+        const onVisible = () => { if (document.visibilityState === "visible") refreshNativeInfo(); };
+        document.addEventListener("visibilitychange", onVisible);
+        refreshNativeInfo();
+        return () => document.removeEventListener("visibilitychange", onVisible);
+    }, [isVisible]);
+
+    const openNative = (method) => EdpDevice[method]().catch(() => {});
 
     // Ouverture automatique : une fois, sur telephone.
     useEffect(() => {
@@ -199,8 +225,44 @@ export default function NotificationGuide() {
                         </>
                     )}
 
+                    {native && nativeInfo && (
+                        <>
+                            <h3 className="notif-guide-heading">Réglages du téléphone</h3>
+                            <ul className="notif-guide-checklist">
+                                <li>
+                                    <StepStatus done={nativeInfo.notificationsEnabled} />
+                                    <span className="notif-guide-label">Notifications d'EDP</span>
+                                    <button type="button" className="notif-guide-action" onClick={() => openNative("openNotificationSettings")}>
+                                        {nativeInfo.notificationsEnabled ? "Régler" : "Autoriser"}
+                                    </button>
+                                </li>
+                                <li>
+                                    <StepStatus done={nativeInfo.ignoringBatteryOptimizations} />
+                                    <span className="notif-guide-label">Batterie sans restriction</span>
+                                    {!nativeInfo.ignoringBatteryOptimizations && (
+                                        <button type="button" className="notif-guide-action" onClick={() => openNative("openBatteryOptimization")}>
+                                            Ouvrir
+                                        </button>
+                                    )}
+                                </li>
+                                {nativeInfo.hasAutostartScreen && (
+                                    <li>
+                                        <StepStatus done={false} />
+                                        <span className="notif-guide-label">
+                                            Démarrage automatique
+                                            <small className="notif-guide-hint">Active EDP Mobile dans la liste.</small>
+                                        </span>
+                                        <button type="button" className="notif-guide-action" onClick={() => openNative("openAutostart")}>
+                                            Ouvrir
+                                        </button>
+                                    </li>
+                                )}
+                            </ul>
+                        </>
+                    )}
+
                     <div className="notif-guide-device">
-                        <h3 className="notif-guide-heading">Sur ton téléphone</h3>
+                        <h3 className="notif-guide-heading">{native ? "Si besoin, à la main" : "Sur ton téléphone"}</h3>
                         <select
                             className="notif-guide-brand"
                             value={brand ?? ""}

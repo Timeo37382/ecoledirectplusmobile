@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Petite icone des notifications (barre d'etat) : silhouette blanche du logo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <group android:translateX="2.5" android:translateY="7" android:scaleX="1" android:scaleY="1">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M89.9985,24V0H31.9985C21.3319,0.833333 0,7.3 0,38.5C5.50049,26.5 17.499,24 21.4985,24H89.9985Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M90.0017,55V31.5H27.0016C-9.00047,31.5 -9.00055,86 27.0016,86H90.0017V62.5H27.0016C22.0011,62.5 22.0013,55 27.0016,55H90.0017Z" />
+    </group>
+</vector>

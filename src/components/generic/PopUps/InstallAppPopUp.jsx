@@ -67,7 +67,8 @@ const NEEDS_PROMPT = ["android-chromium", "desktop-chromium"];
 function isAlreadyInstalled() {
     return Boolean(
         window.navigator.standalone
-        || window.matchMedia("(display-mode: standalone)").matches,
+        || window.matchMedia("(display-mode: standalone)").matches
+        || window.Capacitor?.isNativePlatform?.(), // appli Android (APK)
     );
 }
 
