@@ -131,3 +131,29 @@
    dans le bloc `max-width: 869px`. Ce fichier ne fixe plus de taille a 450px :
    deux blocs concurrents donnaient des icones de 45px qui ne laissaient pas la
    place aux libelles. */
+
+/* - - - Finitions : survol seulement a la souris, retour au toucher,
+   icone qui rebondit quand l'onglet devient actif - - - */
+@media (hover: none) {
+    .header-button:hover {
+        background-color: transparent;
+    }
+}
+
+.header-button .icon-container {
+    transition: scale .15s ease;
+}
+
+.header-button:active .icon-container {
+    scale: .9;
+}
+
+.header-button.selected .icon-container {
+    animation: nav-icon-pop .5s var(--timing-function-spring-effect);
+}
+
+@keyframes nav-icon-pop {
+    0% { scale: .85; }
+    55% { scale: 1.12; }
+    100% { scale: 1; }
+}

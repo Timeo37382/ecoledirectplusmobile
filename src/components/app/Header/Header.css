@@ -287,3 +287,43 @@ main.content {
         border-radius: 0 0 20px 20px;
     }
 }
+
+/* - - - Onglet choisi : pastille qui glisse (voir Header.jsx) - - - */
+.navbar ul.header-button-list.has-pill {
+    position: relative;
+}
+
+.navbar ul.header-button-list.has-pill::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--pill-w, 0px);
+    height: var(--pill-h, 0px);
+    translate: var(--pill-x, 0px) var(--pill-y, 0px);
+    border-radius: 12px;
+    background-color: rgba(var(--text-color-main), 0.12);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease;
+}
+
+.navbar ul.header-button-list.has-pill.has-selected::before {
+    opacity: 1;
+}
+
+.navbar ul.header-button-list.has-pill.pill-ready::before {
+    transition:
+        translate .5s var(--timing-function-spring-effect),
+        width .5s var(--timing-function-spring-effect),
+        opacity .2s ease;
+}
+
+.navbar ul.header-button-list.has-pill li.header-button-container {
+    position: relative;
+    z-index: 1;
+}
+
+.navbar ul.header-button-list.has-pill .header-button.selected {
+    background-color: transparent;
+}

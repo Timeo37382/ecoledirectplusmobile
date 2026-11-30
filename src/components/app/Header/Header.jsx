@@ -1,5 +1,5 @@
 
-import { useState, useRef, useEffect, useContext, Suspense } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useContext, Suspense } from "react";
 import { Link, useLocation, useNavigate, useParams, useMatch, useMatches, Outlet } from "react-router-dom";
 
 import HeaderNavigationButton from "./HeaderNavigationButton";
@@ -240,6 +240,37 @@ export default function Header({ currentEDPVersion, accountsList, setActiveAccou
     }
 
     // JSX
+
+    // Indicateur de l'onglet choisi : une pastille qui glisse d'un onglet a
+    // l'autre (au lieu d'un fond qui saute). Position mesuree sur le bouton
+    // choisi, animee en translate (GPU).
+    const navListRef = useRef(null);
+    useLayoutEffect(() => {
+        const list = navListRef.current;
+        if (!list) return undefined;
+        const place = () => {
+            const selected = list.querySelector(".header-button.selected");
+            if (!selected) {
+                list.classList.remove("has-selected");
+                return;
+            }
+            const listBox = list.getBoundingClientRect();
+            const box = selected.getBoundingClientRect();
+            list.style.setProperty("--pill-x", `${box.left - listBox.left}px`);
+            list.style.setProperty("--pill-y", `${box.top - listBox.top}px`);
+            list.style.setProperty("--pill-w", `${box.width}px`);
+            list.style.setProperty("--pill-h", `${box.height}px`);
+            list.classList.add("has-pill", "has-selected");
+            // Pas de glissement a la toute premiere mise en place.
+            if (!list.classList.contains("pill-ready")) {
+                requestAnimationFrame(() => requestAnimationFrame(() => list.classList.add("pill-ready")));
+            }
+        };
+        place();
+        const observer = new ResizeObserver(place);
+        observer.observe(list);
+        return () => observer.disconnect();
+    }, [location.pathname, isTabletLayout]);
     return (
         <div id="app">
             {isPartyModeEnabled && isPeriodEventEnabled && currentPeriodEvent === "christmas" && (
@@ -257,7 +288,7 @@ export default function Header({ currentEDPVersion, accountsList, setActiveAccou
                     </div>
 
                     <nav className="navbar">
-                        <ul className="header-button-list">
+                        <ul className="header-button-list" ref={navListRef}>
                             {headerNavigationButtons.map((headerButton) => (headerButton.enabled &&
                                 <li className={`header-button-container`} key={headerButton.id} id={headerButton.name}>
                                     <HeaderNavigationButton className={location.pathname === headerButton.link ? " selected" : ""} link={headerButton.link} icon={headerButton.icon} title={headerButton.title} notifications={headerButton.notifications} isNew={headerButton.isNew} />
