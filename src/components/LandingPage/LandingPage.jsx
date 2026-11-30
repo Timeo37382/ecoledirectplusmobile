@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 
 import { AppContext } from "../../App";
 import { currentPeriodEvent } from "../generic/events/setPeriodEvent";
@@ -37,6 +37,12 @@ export default function LandingPage({ token, accountsList }) {
     const previewImage = isTabletLayout
         ? (isMobileLayout ? `/images/EDP-preview-mobile-${actualDisplayTheme}.jpeg` : `/images/EDP-preview-tablet-${actualDisplayTheme}.jpeg`)
         : `/images/EDP-preview-${actualDisplayTheme}.jpeg`;
+
+    // Appli Android (APK) : pas de page de presentation, directement l'appli
+    // (ou la connexion), comme la PWA qui demarre sur /app.
+    if (window.Capacitor?.isNativePlatform?.()) {
+        return <Navigate to="/app" replace={true} />;
+    }
 
     return (
         <div className="landing-page minimal-landing">
