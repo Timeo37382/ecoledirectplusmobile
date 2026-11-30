@@ -143,21 +143,13 @@ body:has(#bottom-sheet) {
 }
 
 @keyframes slide-in {
-    from {
-        bottom: -100%;
-    }
-    to { 
-        bottom: 0;
-    }
+    from { translate: 0 100%; }
+    to { translate: 0 0; }
 }
 
 @keyframes slide-out {
-    from {
-        bottom: 0;
-    }
-    to { 
-        bottom: -100%;
-    }
+    from { translate: 0 0; }
+    to { translate: 0 100%; }
 }
 
 @keyframes fade-in {
@@ -176,4 +168,10 @@ body:has(#bottom-sheet) {
     to {
         background-color: rgba(0, 0, 0, 0);
     }
+}
+
+/* Ouverture / fermeture par translate (GPU) au lieu d'animer `bottom` :
+   la feuille reste collee en bas, elle glisse depuis sous l'ecran. */
+#bottom-sheet-box {
+    bottom: 0;
 }

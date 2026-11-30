@@ -1751,8 +1751,14 @@
     animation-delay: 0.3s;
 }
 
-.current-time-line i {
-    animation: tt-pulse 2.4s ease-in-out 1s infinite;
+.current-time-line i::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: rgba(255, 77, 109, 0.55);
+    animation: tt-pulse 2.4s ease-out 1s infinite;
+    will-change: transform, opacity;
 }
 
 /* Fiche d'un cours (BottomSheet) : blocs en cascade. */
@@ -1864,12 +1870,8 @@
 }
 
 @keyframes tt-pulse {
-    0%, 100% {
-        box-shadow: 0 0 0 0 rgba(255, 77, 109, 0.55);
-    }
-    50% {
-        box-shadow: 0 0 0 6px rgba(255, 77, 109, 0);
-    }
+    0% { opacity: .55; transform: scale(1); }
+    70%, 100% { opacity: 0; transform: scale(2.4); }
 }
 
 @media (prefers-reduced-motion: reduce) {

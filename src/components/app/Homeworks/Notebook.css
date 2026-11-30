@@ -263,16 +263,10 @@
     scroll-behavior: smooth;
 }
 
-@keyframes reflection { /* pretty sad but it works */
-    0% {
-        left: -100%;
-    }
-    20% {
-        left: 100%;
-    }
-    100% {
-        left: 100%;
-    }
+@keyframes reflection {
+    0% { translate: -100% 0; }
+    20% { translate: 100% 0; }
+    100% { translate: 100% 0; }
 }
 
 @media only screen and (max-width: 869px) {
