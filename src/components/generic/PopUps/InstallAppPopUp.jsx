@@ -25,6 +25,10 @@ import "./InstallAppPopUp.css";
  */
 
 const STORAGE_KEY = "edp-install-popup";
+// Android : l'appli (APK) est proposee en premier, avec son propre "plus tard"
+// (y compris a ceux qui ont deja le raccourci du site sur l'ecran d'accueil).
+const APK_STORAGE_KEY = "edp-apk-popup";
+const APK_URL = "https://github.com/Timeo37382/ecoledirectplusmobile/releases/latest/download/EDP-Mobile.apk";
 const SNOOZE_DAYS = 3; // "Plus tard" : on repropose apres trois jours
 const SHOW_DELAY_MS = 1200; // laisse la page apparaitre avant la pop-up
 
@@ -64,6 +68,10 @@ function detectPlatform() {
 // que lorsqu'ils le proposent.
 const NEEDS_PROMPT = ["android-chromium", "desktop-chromium"];
 
+function isNativeApk() {
+    return Boolean(window.Capacitor?.isNativePlatform?.());
+}
+
 function isAlreadyInstalled() {
     return Boolean(
         window.navigator.standalone
@@ -72,9 +80,9 @@ function isAlreadyInstalled() {
     );
 }
 
-function isSnoozed() {
+function isSnoozed(key = STORAGE_KEY) {
     try {
-        const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+        const stored = JSON.parse(localStorage.getItem(key) ?? "null");
         if (!stored) return false;
         if (stored.never) return true;
         return Date.now() - stored.at < SNOOZE_DAYS * 24 * 60 * 60 * 1000;
@@ -138,10 +146,18 @@ export default function InstallAppPopUp({ blocked = false }) {
 
     const waitingForDisclaimer = disclaimerPending && window.location.pathname === "/login";
     const isDesktop = platform.startsWith("desktop");
-    const canShow = platform !== "other"
-        && (!NEEDS_PROMPT.includes(platform) || Boolean(installEvent) || Boolean(FORCED_PLATFORM))
-        && !isAlreadyInstalled()
-        && !isSnoozed();
+    const isAndroid = platform === "android" || platform === "android-chromium";
+    // "Juste un raccourci" : l'ancienne proposition (raccourci du site).
+    const [useShortcut, setUseShortcut] = useState(false);
+    const [apkDownloaded, setApkDownloaded] = useState(false);
+    const apkMode = isAndroid && !useShortcut;
+    const standalone = Boolean(window.matchMedia("(display-mode: standalone)").matches);
+    const canShow = isAndroid
+        ? !isNativeApk() && !isSnoozed(APK_STORAGE_KEY)
+        : platform !== "other"
+            && (!NEEDS_PROMPT.includes(platform) || Boolean(installEvent) || Boolean(FORCED_PLATFORM))
+            && !isAlreadyInstalled()
+            && !isSnoozed();
     const shouldShow = canShow && !blocked && !waitingForDisclaimer;
 
     // Le guide des notifications attend que cette pop-up soit fermee (sinon
@@ -159,7 +175,7 @@ export default function InstallAppPopUp({ blocked = false }) {
 
     function close(remember = true, never = false) {
         if (remember) {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify({ at: Date.now(), never }));
+            localStorage.setItem(isAndroid ? APK_STORAGE_KEY : STORAGE_KEY, JSON.stringify({ at: Date.now(), never }));
         }
         setIsClosing(true);
         setTimeout(() => {
@@ -211,6 +227,45 @@ export default function InstallAppPopUp({ blocked = false }) {
             <section className={`install-popup${isDesktop ? " desktop" : ""}${isClosing ? " closing" : ""}`} role="dialog" aria-modal="true" aria-labelledby="install-popup-title">
                 <button type="button" className="install-popup-close" onClick={() => close()} aria-label="Fermer">✕</button>
 
+                {apkMode ? (
+                    <>
+                        <div className="install-popup-header">
+                            <img src="/images/EDP-logo-192.png" alt="" className="install-popup-icon" />
+                            <div>
+                                <h2 id="install-popup-title">{standalone ? "Passe à l'appli Android" : "Installe l'appli EDP Mobile"}</h2>
+                                <p>Notifications plus fiables (reçues par l'appli, pas par Chrome) et réglages du téléphone en un toucher. Gratuit, sans Play Store.</p>
+                            </div>
+                        </div>
+
+                        <a className="install-popup-primary install-popup-download" href={APK_URL} onClick={() => setApkDownloaded(true)}>
+                            {apkDownloaded ? "Télécharger à nouveau" : "Télécharger l'appli Android"}
+                        </a>
+
+                        <ol className="install-popup-steps">
+                            {[
+                                <>Ouvre le fichier <strong>EDP-Mobile.apk</strong> téléchargé</>,
+                                <>Si Android le demande, <strong>autorise l'installation</strong> depuis ton navigateur</>,
+                                <>Ouvre <strong>EDP Mobile</strong> et connecte-toi</>,
+                            ].map((step, index) => (
+                                <li key={index} style={{ "--order": index }}>
+                                    <span className="install-step-number">{index + 1}</span>
+                                    <span className="install-step-text">{step}</span>
+                                </li>
+                            ))}
+                        </ol>
+
+                        {!standalone && (
+                            <button type="button" className="install-popup-link" onClick={() => setUseShortcut(true)}>
+                                Ou juste un raccourci du site, sans téléchargement
+                            </button>
+                        )}
+
+                        <div className="install-popup-secondary">
+                            <button type="button" onClick={() => close()}>Plus tard</button>
+                            <button type="button" onClick={() => close(true, true)}>Ne plus afficher</button>
+                        </div>
+                    </>
+                ) : (<>
                 <div className="install-popup-header">
                     <img src="/images/EDP-logo-192.png" alt="" className="install-popup-icon" />
                     <div>
@@ -245,6 +300,7 @@ export default function InstallAppPopUp({ blocked = false }) {
                 </div>
 
                 {platform === "ios-safari" && !installEvent && <span className="install-popup-arrow" aria-hidden="true" />}
+                </>)}
             </section>
         </div>
     );

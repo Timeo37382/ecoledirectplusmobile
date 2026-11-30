@@ -251,3 +251,22 @@
         animation: none !important;
     }
 }
+
+/* Android : lien de telechargement de l'APK, au style du bouton principal. */
+.install-popup-download {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.install-popup-link {
+    border: none;
+    background: none;
+    color: rgb(var(--text-color-alt));
+    font: inherit;
+    font-size: var(--font-size-13);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
