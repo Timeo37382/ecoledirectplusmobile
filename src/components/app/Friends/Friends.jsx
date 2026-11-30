@@ -291,7 +291,6 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                             <h2 className="fr-card-title">Ce que je partage</h2>
                             <div className="fr-switches">
                                 <Switch id="fr-share-timetable" label="Emploi du temps" checked={profile.share.timetable} onChange={(event) => setShare("timetable", event.target.checked)} disabled={busy === "share"} />
-                                <Switch id="fr-share-homework" label="Devoirs et contrôles" checked={profile.share.homework} onChange={(event) => setShare("homework", event.target.checked)} disabled={busy === "share"} />
                                 <Switch id="fr-share-grades" label="Moyennes" checked={profile.share.grades} onChange={(event) => setShare("grades", event.target.checked)} disabled={busy === "share"} />
                             </div>
                         </section>

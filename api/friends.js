@@ -16,12 +16,13 @@
  *   POST ?action=request  { code }  demande d'ami a partir d'un code (ou d'un lien)
  *   POST ?action=respond  { userId, accept }
  *   POST ?action=remove   { userId }        retire un ami ou annule / refuse une demande
- *   POST ?action=settings { share: { timetable, homework, grades } }
+ *   POST ?action=settings { share: { timetable, grades } }
  *   POST ?action=new-code                   nouveau code (l'ancien ne marche plus)
- *   POST ?action=publish  { timetable?, homework?, grades? }
+ *   POST ?action=publish  { timetable?, grades? }
  *        apercu de ce que je partage, envoye par mon appli (seulement les
  *        parties que j'ai choisi de partager ; le reste est ignore)
- *   GET  ?action=friend&userId=X            ce que cet ami partage (amis seulement)
+ *   GET  ?action=friend&userId=X            ce que cet ami partage (amis seulement),
+ *        avec nos cours en commun marques
  *   POST ?action=delete                     supprime le profil et ses liens
  *
  * Confidentialite :
@@ -32,8 +33,8 @@
  *   ni jeton, ni mot de passe ;
  * - rien n'est journalise ;
  * - l'apercu partage est reduit au strict necessaire (pas de profs, pas de
- *   contenu des devoirs, pas de notes une par une), n'est lu que par les amis,
- *   et une partie que l'on arrete de partager est effacee aussitot.
+ *   notes une par une), n'est lu que par les amis, et une partie que l'on
+ *   arrete de partager est effacee aussitot.
  */
 
 import { createHash, randomBytes, randomInt } from "node:crypto";
@@ -54,7 +55,7 @@ const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sans 0/O, 1/I/L
 const CODE_LENGTH = 8;
 const MAX_FRIENDS = 200;
 const MAX_PENDING = 50;
-const DEFAULT_SHARE = { timetable: true, homework: true, grades: false };
+const DEFAULT_SHARE = { timetable: true, grades: false };
 
 const REGISTER_LIMIT = { limit: 20, windowS: 10 * 60 };
 const REQUEST_LIMIT = { limit: 30, windowS: 10 * 60 };
@@ -74,7 +75,7 @@ const keys = {
 };
 
 const SNAPSHOT_TTL_S = 30 * 86_400;
-const SHARE_PARTS = ["timetable", "homework", "grades"];
+const SHARE_PARTS = ["timetable", "grades"];
 const PUBLISH_LIMIT = { limit: 40, windowS: 10 * 60 };
 
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
@@ -133,13 +134,6 @@ export function sanitizeSnapshot(body) {
             }];
         });
     }
-    if (Array.isArray(body?.homework)) {
-        result.homework = body.homework.slice(0, 200).flatMap((item) => {
-            const date = String(item?.date ?? "");
-            if (!DATE_PATTERN.test(date)) return [];
-            return [{ date, subject: cleanText(item.subject, 60) || "Devoir", test: item.test === true }];
-        });
-    }
     if (body?.grades && typeof body.grades === "object" && Array.isArray(body.grades.subjects)) {
         result.grades = {
             period: cleanText(body.grades.period, 40),
@@ -163,6 +157,7 @@ async function readSnapshot(config, id) {
 }
 
 async function writeSnapshot(config, id, snapshot) {
+    delete snapshot.homework; // ancienne partie, plus partagee
     if (SHARE_PARTS.some((part) => snapshot[part])) {
         await redisCommand(config, ["SET", keys.snapshot(id), JSON.stringify(snapshot), "EX", String(SNAPSHOT_TTL_S)]);
     } else {
@@ -170,7 +165,10 @@ async function writeSnapshot(config, id, snapshot) {
     }
 }
 
-const shareOf = (user) => ({ ...DEFAULT_SHARE, ...(user.share ?? {}) });
+const shareOf = (user) => ({
+    timetable: user.share?.timetable ?? DEFAULT_SHARE.timetable,
+    grades: user.share?.grades ?? DEFAULT_SHARE.grades,
+});
 
 async function readBody(req) {
     if (req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body)) return req.body;
@@ -358,7 +356,8 @@ export default async function handler(req, res) {
             for (const part of SHARE_PARTS) {
                 if (share[part] && theirs[part]) payload[part] = { ...theirs[part] };
             }
-            // Cours en commun : meme jour, meme heure, meme matiere dans mon propre emploi du temps.
+            // Cours en commun : meme jour, meme heure, meme matiere dans mon
+            // propre emploi du temps (si je partage aussi le mien).
             if (payload.timetable && mine.timetable) {
                 const slot = (course) => `${course.date} ${course.start} ${course.subject.toLowerCase()}`;
                 const own = new Set(mine.timetable.data.filter((course) => !course.cancelled).map(slot));
@@ -422,7 +421,6 @@ export default async function handler(req, res) {
             const share = body?.share ?? {};
             me.user.share = {
                 timetable: share.timetable !== false,
-                homework: share.homework !== false,
                 grades: share.grades === true,
             };
             await writeUser(config, me.id, me.user);

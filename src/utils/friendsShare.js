@@ -4,11 +4,11 @@ import { friendsClient, hasFriendsSession } from "./friends";
  * Amis : apercu de ce que l'on partage (serveur : api/friends.js, action
  * "publish"). L'appli l'envoie d'elle-meme, sans requete en plus a
  * EcoleDirecte pour les moyennes (deja chargees) et au plus une fois toutes
- * les 2 h pour l'emploi du temps et les devoirs (une semaine et demie).
+ * les 2 h pour l'emploi du temps (2 semaines).
  *
- * Contenu volontairement reduit : horaires, matiere, salle ; devoirs = jour,
- * matiere, controle ou non ; moyennes par matiere de la periode en cours.
- * Le serveur ignore de toute facon ce que l'on ne partage pas.
+ * Contenu volontairement reduit : horaires, matiere, salle ; moyennes par
+ * matiere de la periode en cours. Le serveur ignore de toute facon ce que
+ * l'on ne partage pas, et ne montre a un ami que nos cours en commun.
  */
 
 const TIMETABLE_EVERY_MS = 2 * 3600_000;
@@ -60,23 +60,6 @@ export function timetableForFriends(courses) {
     }).sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`));
 }
 
-/** Devoirs rattaches aux cours (enrichTimetableWithHomework) -> [{ date, subject, test }] */
-export function homeworkForFriends(courses) {
-    const seen = new Set();
-    const list = [];
-    for (const course of courses ?? []) {
-        const date = String(course?.start_date ?? "").slice(0, 10);
-        for (const homework of course?.homeworkSummary ?? []) {
-            const subject = String(homework?.matiere || course.matiere || "").trim();
-            const key = `${date}|${subject}`;
-            if (!date || !subject || seen.has(key)) continue;
-            seen.add(key);
-            list.push({ date, subject, test: apiBoolean(homework.interrogation) });
-        }
-    }
-    return list.sort((a, b) => a.date.localeCompare(b.date));
-}
-
 /** Notes triees par EDP -> { period, general, subjects: [{ name, average }] } */
 export function gradesForFriends(sortedGrades, activePeriod) {
     const period = sortedGrades?.[activePeriod] ?? Object.values(sortedGrades ?? {})[0];
@@ -114,13 +97,12 @@ function canShare(account) {
 }
 
 /**
- * Emploi du temps + devoirs des ~2 semaines a venir. fetchTimetable : celle
- * d'App.jsx ({ startDate, endDate }).
+ * Emploi du temps des ~2 semaines a venir. fetchTimetable : celle d'App.jsx
+ * ({ startDate, endDate }). Les cours en commun ne se voient que si les
+ * deux amis partagent leur emploi du temps.
  */
 export async function shareTimetableWithFriends(account, session, fetchTimetable, { force = false } = {}) {
-    if (!canShare(account)) return;
-    const share = knownShare(account.id);
-    if (share && !share.timetable && !share.homework) return;
+    if (!canShare(account) || knownShare(account.id)?.timetable === false) return;
     const last = readLast(account.id, "timetable-fetch");
     if (!force && last && Date.now() - last.at < TIMETABLE_EVERY_MS) return;
     localStorage.setItem(lastKey(account.id, "timetable-fetch"), JSON.stringify({ at: Date.now() }));
@@ -132,8 +114,7 @@ export async function shareTimetableWithFriends(account, session, fetchTimetable
     const courses = await fetchTimetable({ startDate: start, endDate: end });
     const today = isoDate(start);
     const upcoming = (courses ?? []).filter((course) => String(course?.start_date ?? "").slice(0, 10) >= today);
-    if (!share || share.timetable) await publish(account, session, "timetable", timetableForFriends(upcoming), force);
-    if (!share || share.homework) await publish(account, session, "homework", homeworkForFriends(upcoming), force);
+    await publish(account, session, "timetable", timetableForFriends(upcoming), force);
 }
 
 export async function shareGradesWithFriends(account, session, sortedGrades, activePeriod, { force = false } = {}) {

@@ -135,7 +135,7 @@ describe("amis : serveur", () => {
         const a = await register("1001", "Tim C.");
         const b = await register("1002", "Léa M.");
         assert.match(a.profile.code, /^[A-Z2-9]{8}$/);
-        assert.deepEqual(a.profile.share, { timetable: true, homework: true, grades: false });
+        assert.deepEqual(a.profile.share, { timetable: true, grades: false });
 
         // propre code refuse, code inconnu refuse
         assert.equal((await call("request", { headers: { "x-edp-friends": a.session }, body: { code: a.profile.code } })).statusCode, 400);
@@ -189,8 +189,8 @@ describe("amis : serveur", () => {
 
     test("reglages de partage", async () => {
         const a = await register("1001", "Tim C.");
-        const res = await call("settings", { headers: { "x-edp-friends": a.session }, body: { share: { timetable: false, homework: true, grades: true } } });
-        assert.deepEqual(res.payload.profile.share, { timetable: false, homework: true, grades: true });
+        const res = await call("settings", { headers: { "x-edp-friends": a.session }, body: { share: { timetable: false, grades: true } } });
+        assert.deepEqual(res.payload.profile.share, { timetable: false, grades: true });
     });
 });
 
@@ -217,25 +217,27 @@ describe("amis : partage", () => {
         });
         assert.equal(clean.timetable.length, 2);
         assert.equal(clean.timetable[0].teacher, undefined);
-        assert.equal(clean.homework[0].content, undefined);
-        assert.equal(clean.homework[0].subject.includes("<"), false);
+        assert.equal(clean.homework, undefined);
         assert.equal(clean.grades.general, 14.5);
         assert.equal(clean.grades.subjects[0].average, null);
         assert.equal(clean.password, undefined);
     });
 
-    test("un ami voit ce qui est partage, avec les cours en commun", async () => {
+    test("un ami voit tous les cours, ceux en commun marques", async () => {
         const { a, b } = await friendsPair();
-        await call("publish", { headers: { "x-edp-friends": a.session }, body: { timetable: TIMETABLE, homework: [{ date: "2026-12-02", subject: "SVT", test: true }], grades: { period: "T1", general: 15, subjects: [] } } });
-        await call("publish", { headers: { "x-edp-friends": b.session }, body: { timetable: [TIMETABLE[0]] } });
+        await call("publish", { headers: { "x-edp-friends": a.session }, body: { timetable: TIMETABLE, grades: { period: "T1", general: 15, subjects: [] } } });
 
+        // B n'a pas encore publie son emploi du temps : tout, rien de marque
+        const before = await call("friend", { method: "GET", headers: { "x-edp-friends": b.session }, query: { userId: a.profile.userId } });
+        assert.equal(before.payload.timetable.data.length, 2);
+        assert.equal(before.payload.timetable.data.some((course) => course.common), false);
+
+        await call("publish", { headers: { "x-edp-friends": b.session }, body: { timetable: [TIMETABLE[0]] } });
         const seen = await call("friend", { method: "GET", headers: { "x-edp-friends": b.session }, query: { userId: a.profile.userId } });
         assert.equal(seen.statusCode, 200, JSON.stringify(seen.payload));
         assert.equal(seen.payload.friend.name, "Tim C.");
-        assert.equal(seen.payload.timetable.data.length, 2);
-        assert.equal(seen.payload.timetable.data[0].common, true);
-        assert.equal(seen.payload.timetable.data[1].common, undefined);
-        assert.equal(seen.payload.homework.data[0].subject, "SVT");
+        assert.deepEqual(seen.payload.timetable.data.map((course) => course.common === true), [true, false]);
+        assert.equal(seen.payload.homework, undefined);
         // moyennes non partagees par defaut : ni stockees ni renvoyees
         assert.equal(seen.payload.grades, undefined);
     });
@@ -243,11 +245,11 @@ describe("amis : partage", () => {
     test("arreter de partager efface la partie", async () => {
         const { a, b } = await friendsPair();
         await call("publish", { headers: { "x-edp-friends": a.session }, body: { timetable: TIMETABLE } });
-        await call("settings", { headers: { "x-edp-friends": a.session }, body: { share: { timetable: false, homework: true, grades: false } } });
+        await call("settings", { headers: { "x-edp-friends": a.session }, body: { share: { timetable: false, grades: false } } });
         const seen = await call("friend", { method: "GET", headers: { "x-edp-friends": b.session }, query: { userId: a.profile.userId } });
         assert.equal(seen.payload.timetable, undefined);
         // reactiver ne fait pas revenir l'ancien apercu
-        await call("settings", { headers: { "x-edp-friends": a.session }, body: { share: { timetable: true, homework: true, grades: false } } });
+        await call("settings", { headers: { "x-edp-friends": a.session }, body: { share: { timetable: true, grades: false } } });
         const again = await call("friend", { method: "GET", headers: { "x-edp-friends": b.session }, query: { userId: a.profile.userId } });
         assert.equal(again.payload.timetable, undefined);
     });

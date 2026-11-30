@@ -5,8 +5,8 @@ import { fr } from "date-fns/locale";
 import { initials } from "../../../utils/friends";
 
 /**
- * Fiche d'un ami : ce qu'il partage (emploi du temps avec nos cours en
- * commun, devoirs a venir, moyennes de la periode). Les donnees viennent de
+ * Fiche d'un ami : ce qu'il partage (emploi du temps, nos cours en commun
+ * marques, moyennes de la periode). Les donnees viennent de
  * l'apercu que son appli publie (api/friends.js, action "friend").
  */
 
@@ -48,21 +48,19 @@ function Timetable({ part }) {
     }, [part, today]);
     const [selected, setSelected] = useState(() => days[0]?.[0] ?? null);
     const courses = days.find(([date]) => date === selected)?.[1] ?? [];
-    const common = part.data.filter((course) => course.common && course.date >= today).length;
 
     if (days.length === 0) return <p className="fr-empty">Pas de cours prévu dans les prochains jours.</p>;
 
     return (
         <>
-            {common > 0 && <p className="fr-common-count">🤝 {common} cours en commun à venir</p>}
             <div className="fr-days" role="tablist" aria-label="Jour">
-                {days.map(([date, list]) => (
+                {days.map(([date]) => (
                     <button
                         key={date}
                         type="button"
                         role="tab"
                         aria-selected={date === selected}
-                        className={`fr-day${date === selected ? " active" : ""}${list.some((course) => course.common) ? " has-common" : ""}`}
+                        className={`fr-day${date === selected ? " active" : ""}`}
                         onClick={() => setSelected(date)}
                     >
                         {dayLabel(date, true)}
@@ -88,38 +86,6 @@ function Timetable({ part }) {
                 ))}
             </ol>
         </>
-    );
-}
-
-function Homework({ part }) {
-    const today = format(new Date(), "yyyy-MM-dd");
-    const days = useMemo(() => {
-        const map = new Map();
-        for (const item of part.data) {
-            if (item.date < today) continue;
-            if (!map.has(item.date)) map.set(item.date, []);
-            map.get(item.date).push(item);
-        }
-        return [...map.entries()].slice(0, 8);
-    }, [part, today]);
-
-    if (days.length === 0) return <p className="fr-empty">Aucun devoir à venir.</p>;
-
-    return (
-        <ul className="fr-homework">
-            {days.map(([date, items], index) => (
-                <li key={date} style={{ "--order": index }}>
-                    <span className="fr-homework-day">{dayLabel(date)}</span>
-                    <span className="fr-homework-items">
-                        {items.map((item) => (
-                            <span key={item.subject} className={`fr-homework-item${item.test ? " test" : ""}`}>
-                                {item.subject}{item.test && <span className="fr-pill test">Contrôle</span>}
-                            </span>
-                        ))}
-                    </span>
-                </li>
-            ))}
-        </ul>
     );
 }
 
@@ -158,7 +124,6 @@ export default function FriendSheet({ friend, client, busy, onRemove, onClose })
 
     const sections = data ? [
         data.share.timetable && { key: "timetable", title: "Emploi du temps", part: data.timetable, Component: Timetable },
-        data.share.homework && { key: "homework", title: "Devoirs", part: data.homework, Component: Homework },
         data.share.grades && { key: "grades", title: "Moyennes", part: data.grades, Component: Grades },
     ].filter(Boolean) : [];
 

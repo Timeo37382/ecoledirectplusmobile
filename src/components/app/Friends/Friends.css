@@ -540,18 +540,6 @@ body:has(#friends) {
     vertical-align: middle;
 }
 
-.fr-pill.test {
-    background: rgba(var(--text-color-soft-error-alt), .18);
-    color: rgb(var(--text-color-soft-error-alt));
-}
-
-.fr-common-count {
-    margin: 0 2px 10px;
-    font-size: var(--font-size-14);
-    font-weight: var(--font-weight-semi-bold);
-    color: rgb(var(--border-color-success));
-}
-
 /* jours */
 .fr-days {
     display: flex;
@@ -589,17 +577,6 @@ body:has(#friends) {
 .fr-day.active {
     background: rgb(var(--border-color-0));
     color: white;
-}
-
-.fr-day.has-common::after {
-    content: "";
-    position: absolute;
-    top: 3px;
-    right: 5px;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: rgb(var(--border-color-success));
 }
 
 /* cours */
@@ -673,43 +650,6 @@ body:has(#friends) {
 
 .fr-course-meta .fr-pill {
     margin-left: 6px;
-}
-
-/* devoirs */
-.fr-homework {
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.fr-homework li {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 8px 10px;
-    border-radius: 10px;
-    background: rgb(var(--background-color-0), .4);
-    animation: fr-rise-in .4s var(--timing-function-spring-effect) backwards;
-    animation-delay: calc(var(--order, 0) * 40ms);
-}
-
-.fr-homework-day {
-    font-size: var(--font-size-13);
-    font-weight: var(--font-weight-extra-bold);
-    color: rgb(var(--text-color-alt));
-}
-
-.fr-homework-items {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 14px;
-}
-
-.fr-homework-item {
-    font-size: var(--font-size-15);
-    font-weight: var(--font-weight-semi-bold);
-    color: rgb(var(--text-color-main));
 }
 
 /* moyennes */
