@@ -138,6 +138,23 @@ async function post(action, body) {
 }
 
 /**
+ * Secours si le cron (cron-job.org) s'arrete : a l'ouverture de l'appli, si
+ * la derniere verification du serveur date de plus de 20 min, on la relance.
+ * Le serveur limite deja a une verification toutes les 4 min.
+ */
+export async function kickServerCheckIfStale() {
+    try {
+        const response = await fetch(`${ENDPOINT}?action=history&limit=1`, { cache: "no-store" });
+        const data = await response.json();
+        const last = data?.checks?.[0]?.at ? new Date(data.checks[0].at).getTime() : 0;
+        if (Date.now() - last < 20 * 60_000) return;
+        await fetch(`${ENDPOINT}?action=check`, { cache: "no-store", headers: { "x-edp-source": "app" } });
+    } catch {
+        // Sans reseau : rien.
+    }
+}
+
+/**
  * @param credentials { username, password, cn, cv }
  * @param account     compte actif (accountsListState[activeAccount])
  */

@@ -21,7 +21,7 @@ import { getGradeValue, calcAverage, findCategory, calcCategoryAverage, calcGene
 import { areOccurenciesEqual, createUserLists, encrypt, decrypt, getBrowser } from "./utils/utils";
 import { getCurrentSchoolYear } from "./utils/date";
 import { NOTIFICATION_TYPES, buildSnapshot, diffSnapshots, readSnapshot, writeSnapshot, readFeed, writeFeed, notifyEvents } from "./utils/notifications";
-import { initNativePush, isServerPushActiveFor } from "./utils/push";
+import { initNativePush, isServerPushActiveFor, kickServerCheckIfStale } from "./utils/push";
 import { syncNativeNotificationPermission } from "./utils/notifications";
 import { rememberDefaultSubjectColors } from "./utils/subjectColors";
 import { apiRoot, bodyContentType, isProxyTransport, setTransport, TRANSPORT, SESSION_IDENTITY, SESSION_IDENTITY_HEADER, MOBILE_API_VERSION, setSessionIdentity } from "./utils/api";
@@ -3937,6 +3937,13 @@ export default function App({ edpFetch }) {
         navigator.serviceWorker.addEventListener("message", onMessage);
         return () => navigator.serviceWorker.removeEventListener("message", onMessage);
     }, []);
+
+    // Secours du cron des notifications (voir kickServerCheckIfStale).
+    useEffect(() => {
+        if (!isLoggedIn) return undefined;
+        const timer = setTimeout(() => kickServerCheckIfStale(), 5000);
+        return () => clearTimeout(timer);
+    }, [isLoggedIn]);
 
     // Appli Android (APK) : notification Firebase recue appli ouverte.
     useEffect(() => {

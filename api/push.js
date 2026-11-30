@@ -69,6 +69,8 @@ const SUBSCRIBERS_SET = "edp:push:subscribers";
 const CHECK_LOCK_KEY = "edp:push:check-lock";
 // Journal des 100 dernieres verifications (sans donnee personnelle).
 const CHECK_LOG_KEY = "edp:push:check-log";
+// Abonnes non traites (budget de temps depasse) : prioritaires a la suivante.
+const CHECK_LEFTOVER_SET = "edp:push:check-leftover";
 const CHECK_LOG_LENGTH = 100;
 // Notification refusee par le service push (hors abonnement expire) :
 // reessayee aux verifications suivantes pendant 24 h au plus.
@@ -76,7 +78,12 @@ const PENDING_MAX_AGE_MS = 86_400_000;
 const PENDING_MAX = 20;
 // Deux verifications completes ne peuvent pas etre plus rapprochees que ca,
 // meme si quelqu'un appelle l'adresse en boucle.
-const CHECK_MIN_INTERVAL_S = 8 * 60;
+// Une verification au plus toutes les 4 min (cron conseille : toutes les 5 min).
+const CHECK_MIN_INTERVAL_S = 4 * 60;
+// Verifications en parallele, et budget de temps (la fonction Vercel est
+// coupee a 60 s) : les abonnes non traites passent en tete a la suivante.
+const CHECK_CONCURRENCY = 4;
+const CHECK_BUDGET_MS = 45_000;
 const MAX_SEPARATE_PUSHES = 3;
 // Abonnement en pause (reconnexion refusee) : supprime apres ce delai.
 const PAUSED_RETENTION_MS = 30 * 86_400_000;
@@ -452,7 +459,22 @@ export function pausedRecord(record) {
     };
 }
 
-async function checkSubscriber(config, key, redisKey) {
+/**
+ * Donnees EcoleDirecte d'un compte, une seule fois par verification meme si
+ * plusieurs appareils suivent ce compte (telephone + ordinateur, APK +
+ * navigateur) : moitie moins de requetes et de jetons renouveles.
+ */
+function rawFor(run, record, session) {
+    if (!run) return fetchRaw(session, record);
+    const accountKey = `${record.accountId}|${String(record.username ?? "").toLowerCase()}`;
+    if (run.raw.has(accountKey)) return run.raw.get(accountKey);
+    const promise = fetchRaw(session, record);
+    run.raw.set(accountKey, promise);
+    promise.catch(() => run.raw.delete(accountKey));
+    return promise;
+}
+
+async function checkSubscriber(config, key, redisKey, run = null) {
     const record = await readRecord(config, key, redisKey);
     if (!record) {
         await redis(config, ["SREM", SUBSCRIBERS_SET, redisKey]);
@@ -472,7 +494,7 @@ async function checkSubscriber(config, key, redisKey) {
     let raw;
     try {
         if (!session.token) throw new Error("TOKEN_EXPIRED");
-        raw = await fetchRaw(session, record);
+        raw = await rawFor(run, record, session);
     } catch (error) {
         if (error?.message !== "TOKEN_EXPIRED") throw error;
         const result = await login(record);
@@ -625,7 +647,7 @@ export default async function handler(req, res) {
                 return res.status(403).json({ code: 403, message: "Accès refusé." });
             }
             const source = checkSource(req);
-            // Verrou : une verification a la fois, et pas plus d'une toutes les 8 min.
+            // Verrou : une verification a la fois, et pas plus d'une toutes les 4 min.
             const locked = await redis(config, ["SET", CHECK_LOCK_KEY, String(Date.now()), "NX", "EX", String(CHECK_MIN_INTERVAL_S)]);
             if (locked !== "OK") {
                 await logCheck(config, { at: Date.now(), source, locked: true });
@@ -633,24 +655,43 @@ export default async function handler(req, res) {
             }
             const startedAt = Date.now();
             const keys = (await redis(config, ["SMEMBERS", SUBSCRIBERS_SET])) ?? [];
+            // Ordre : ceux qui n'ont pas ete traites la derniere fois d'abord,
+            // puis au hasard (personne n'est toujours en dernier).
+            const leftovers = new Set((await redis(config, ["SMEMBERS", CHECK_LEFTOVER_SET])) ?? []);
+            const queue = [...keys].sort(() => Math.random() - 0.5).sort((a, b) => Number(leftovers.has(b)) - Number(leftovers.has(a)));
             const results = {};
-            for (const redisKey of keys) {
-                let outcome;
-                try {
-                    outcome = await checkSubscriber(config, key, redisKey);
-                } catch (error) {
-                    outcome = `error-${safeErrorCode(error)}`;
+            const notDone = [];
+            const run = { raw: new Map() };
+            const worker = async () => {
+                while (queue.length > 0) {
+                    const redisKey = queue.shift();
+                    if (Date.now() - startedAt > CHECK_BUDGET_MS) {
+                        notDone.push(redisKey);
+                        results["later"] = (results["later"] ?? 0) + 1;
+                        continue;
+                    }
+                    let outcome;
+                    try {
+                        outcome = await checkSubscriber(config, key, redisKey, run);
+                    } catch (error) {
+                        outcome = `error-${safeErrorCode(error)}`;
+                    }
+                    results[outcome] = (results[outcome] ?? 0) + 1;
                 }
-                results[outcome] = (results[outcome] ?? 0) + 1;
-            }
+            };
+            await Promise.all(Array.from({ length: Math.min(CHECK_CONCURRENCY, keys.length) }, worker));
+            await redis(config, ["DEL", CHECK_LEFTOVER_SET]);
+            if (notDone.length > 0) await redis(config, ["SADD", CHECK_LEFTOVER_SET, ...notDone]);
             await logCheck(config, { at: startedAt, ms: Date.now() - startedAt, source, subscribers: keys.length, results });
             // Uniquement des compteurs : aucune donnee d'eleve dans la reponse.
             return res.status(200).json({ code: 200, subscribers: keys.length, results });
         }
 
         // Dernieres verifications (public : heures, durees, sources, compteurs).
+        // ?limit=N pour seulement les N dernieres (secours declenche par l'appli).
         if (action === "history") {
-            const entries = ((await redis(config, ["LRANGE", CHECK_LOG_KEY, "0", String(CHECK_LOG_LENGTH - 1)])) ?? [])
+            const limit = Math.min(CHECK_LOG_LENGTH, Math.max(1, parseInt(String(req.query?.limit ?? CHECK_LOG_LENGTH), 10) || CHECK_LOG_LENGTH));
+            const entries = ((await redis(config, ["LRANGE", CHECK_LOG_KEY, "0", String(limit - 1)])) ?? [])
                 .map((entry) => { try { return JSON.parse(entry); } catch { return null; } })
                 .filter(Boolean)
                 .map((entry) => ({ ...entry, at: new Date(entry.at).toISOString() }));
