@@ -99,3 +99,66 @@ fieldset.display-theme-controller:has(:focus-visible) {
 .display-theme-controller label.option.selected path {
     stroke: rgb(var(--text-color-main));    
 }
+
+/* - - - Mouvement du curseur - - -
+ * Choix d'une option : le curseur glisse jusqu'a elle avec un effet ressort.
+ * Glisser au doigt : il suit sans delai, grossit un peu et prend une ombre ;
+ * au relachement il rejoint l'option avec un petit rebond. L'icone choisie
+ * s'anime (le soleil tourne, la lune se balance, AUTO fait un pop). */
+:root:not(.performance) .display-theme-controller .slider {
+    transition:
+        left .5s var(--timing-function-spring-effect),
+        top .5s var(--timing-function-spring-effect),
+        width .5s var(--timing-function-spring-effect),
+        height .5s var(--timing-function-spring-effect),
+        scale .2s ease,
+        box-shadow .2s ease,
+        background-color .5s !important;
+}
+
+:root:not(.performance) .display-theme-controller .slider.dragging {
+    transition: width .15s ease, scale .2s ease, box-shadow .2s ease !important;
+    scale: 1.06;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .3);
+    cursor: grabbing;
+}
+
+.display-theme-controller .slider.settle {
+    animation: theme-slider-settle .5s var(--timing-function-spring-effect);
+}
+
+@keyframes theme-slider-settle {
+    0% { scale: 1.06 1.06; }
+    35% { scale: 1.1 .9; }
+    70% { scale: .97 1.04; }
+    100% { scale: 1 1; }
+}
+
+.display-theme-controller label.option.selected svg {
+    animation: theme-icon-turn .6s var(--timing-function-spring-effect);
+}
+
+.display-theme-controller label.option.selected[data-value="dark"] svg {
+    animation-name: theme-icon-swing;
+}
+
+.display-theme-controller label.option.selected[data-value="auto"] {
+    animation: theme-label-pop .45s var(--timing-function-spring-effect);
+}
+
+@keyframes theme-icon-turn {
+    from { rotate: -120deg; scale: .7; }
+    to { rotate: 0deg; scale: 1; }
+}
+
+@keyframes theme-icon-swing {
+    0% { rotate: 35deg; scale: .7; }
+    55% { rotate: -12deg; scale: 1.1; }
+    100% { rotate: 0deg; scale: 1; }
+}
+
+@keyframes theme-label-pop {
+    0% { scale: .8; }
+    60% { scale: 1.08; }
+    100% { scale: 1; }
+}

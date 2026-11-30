@@ -114,7 +114,10 @@ export default function DisplayThemeController({ selected, fieldsetName, onChang
     }
 
     const handlePointerDown = (event) => {
-        sliderRef.current.style.cssText += "transition: none !important;"
+        // Pendant le glisser : le curseur suit le doigt sans delai et grossit
+        // un peu (classe "dragging", voir le CSS).
+        sliderRef.current.classList.remove("settle");
+        sliderRef.current.classList.add("dragging");
         disableBodyScroll(sliderRef.current);
         
         
@@ -141,7 +144,10 @@ export default function DisplayThemeController({ selected, fieldsetName, onChang
         document.addEventListener("touchmove", handlePointerMove);
 
         const handlePointerUp = () => {
-            sliderRef.current.style.removeProperty("transition");
+            // Relache : il rejoint l'option en ressort, avec un petit rebond.
+            sliderRef.current.classList.remove("dragging");
+            void sliderRef.current.offsetWidth; // relance l'animation "settle"
+            sliderRef.current.classList.add("settle");
             clearAllBodyScrollLocks();
             if (tempSelected.current !== undefined) {
                 onChange(tempSelected.current);
