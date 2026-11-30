@@ -23,6 +23,9 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import com.google.zxing.integration.android.IntentIntegrator;
+import com.google.zxing.integration.android.IntentResult;
+import com.journeyapps.barcodescanner.ScanOptions;
 
 import androidx.activity.result.ActivityResult;
 
@@ -402,5 +405,55 @@ public class EdpDevicePlugin extends Plugin {
     @PermissionCallback
     private void cameraCallback(PluginCall call) {
         resolveGranted(call, getPermissionState("camera") == PermissionState.GRANTED);
+    }
+
+    /**
+     * Lecteur de QR code natif (zxing-android-embedded) : contourne les blocages
+     * de getUserMedia dans certaines WebView Android.
+     * Resout { text } ou { cancelled: true }.
+     */
+    @PluginMethod
+    public void scanQr(PluginCall call) {
+        if (getPermissionState("camera") == PermissionState.GRANTED) {
+            launchQrScanner(call);
+            return;
+        }
+        requestPermissionForAlias("camera", call, "scanQrPermissionCallback");
+    }
+
+    @PermissionCallback
+    private void scanQrPermissionCallback(PluginCall call) {
+        if (getPermissionState("camera") == PermissionState.GRANTED) {
+            launchQrScanner(call);
+        } else {
+            call.reject("not_allowed");
+        }
+    }
+
+    private void launchQrScanner(PluginCall call) {
+        try {
+            ScanOptions options = new ScanOptions();
+            options.setDesiredBarcodeFormats(ScanOptions.QR_CODE);
+            options.setPrompt("Vise le QR code de ton ami");
+            options.setBeepEnabled(false);
+            options.setOrientationLocked(false);
+            Intent intent = options.createScanIntent(getActivity());
+            startActivityForResult(call, intent, "scanQrActivityCallback");
+        } catch (Exception error) {
+            call.reject("scan_unavailable");
+        }
+    }
+
+    @ActivityCallback
+    private void scanQrActivityCallback(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        IntentResult parsed = IntentIntegrator.parseActivityResult(result.getResultCode(), result.getData());
+        JSObject response = new JSObject();
+        if (parsed != null && parsed.getContents() != null) {
+            response.put("text", parsed.getContents());
+        } else {
+            response.put("cancelled", true);
+        }
+        call.resolve(response);
     }
 }

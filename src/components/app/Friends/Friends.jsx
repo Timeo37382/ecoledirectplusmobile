@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import qrcode from "qrcode-generator";
 
 import { formatFriendCode, friendsClient, initials, inviteLink } from "../../../utils/friends";
+import { EdpDevice, isNativeApp } from "../../../utils/native";
 import Switch from "../../generic/UserInputs/Switch";
 import QrScanner from "./QrScanner";
 
@@ -139,6 +140,41 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
 
     const setShare = (field, value) => run("share", () => client.settings({ ...profile.share, [field]: value }));
 
+    const handleScannedQr = (text) => {
+        // Le QR code contient l'URL complète (ex: https://…/app/friends?ami=CODE).
+        // On extrait le code du paramètre "ami" si présent, sinon on utilise le texte brut.
+        let code = text;
+        try {
+            const url = new URL(text);
+            const ami = url.searchParams.get("ami");
+            if (ami) code = ami;
+        } catch {
+            // text n'est pas une URL : c'est déjà un code brut, on le garde.
+        }
+        run("request", () => client.request(code), (result) => (
+            result.status === "friends" ? "Vous êtes maintenant amis 🎉"
+                : result.status === "already-friends" ? "Vous êtes déjà amis."
+                    : "Demande envoyée ✓"
+        ));
+    };
+
+    const startScan = async () => {
+        if (isNativeApp() && typeof EdpDevice.scanQr === "function") {
+            try {
+                const res = await EdpDevice.scanQr();
+                if (res?.text) handleScannedQr(res.text);
+                return;
+            } catch (failure) {
+                if (failure?.message === "not_allowed") {
+                    setMessage({ ok: false, text: "Autorise l'appareil photo pour EDP Mobile dans les réglages." });
+                    return;
+                }
+                // Ancienne APK sans scanQr natif : on bascule sur le lecteur web.
+            }
+        }
+        setScanning(true);
+    };
+
     return (
         <div id="friends">
             <div id="friends-box">
@@ -205,7 +241,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                         <section className="fr-card" style={{ "--order": 1 }}>
                             <h2 className="fr-card-title">Ajouter un ami</h2>
                             <form className="fr-add" onSubmit={sendRequest}>
-                                <button type="button" className="fr-scan-button" onClick={() => setScanning(true)} aria-label="Scanner le QR code d'un ami">
+                                <button type="button" className="fr-scan-button" onClick={startScan} aria-label="Scanner le QR code d'un ami">
                                     <ScanIcon />
                                 </button>
                                 <input
@@ -255,21 +291,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                     onClose={() => setScanning(false)}
                     onResult={(text) => {
                         setScanning(false);
-                        // Le QR code contient l'URL complète (ex: https://…/app/friends?ami=CODE).
-                        // On extrait le code du paramètre "ami" si présent, sinon on utilise le texte brut.
-                        let code = text;
-                        try {
-                            const url = new URL(text);
-                            const ami = url.searchParams.get("ami");
-                            if (ami) code = ami;
-                        } catch {
-                            // text n'est pas une URL : c'est déjà un code brut, on le garde.
-                        }
-                        run("request", () => client.request(code), (result) => (
-                            result.status === "friends" ? "Vous êtes maintenant amis 🎉"
-                                : result.status === "already-friends" ? "Vous êtes déjà amis."
-                                    : "Demande envoyée ✓"
-                        ));
+                        handleScannedQr(text);
                     }}
                 />
             )}
