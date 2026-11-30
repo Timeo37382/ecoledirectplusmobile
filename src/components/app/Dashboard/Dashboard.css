@@ -31,3 +31,50 @@
         min-height: 0;
     }
 }
+
+/* - - - Contenu qui arrive une fois charge (accueil) - - -
+ * Les squelettes de chargement sont remplaces par les vrais elements : ceux-ci
+ * apparaissent en cascade (fondu + petite montee + rebond), un par un. Les
+ * vrais elements n'existent qu'une fois les donnees recues, l'animation part
+ * donc exactement a la fin du chargement. Opacite / deplacement / echelle. */
+#dashboard .today-timetable-heading,
+#dashboard .today-timetable-list:not(.loading) > li,
+#dashboard .last-grades-container > li:has(> a),
+#dashboard .upcoming-assignments,
+#dashboard .notebook-day[id],
+#dashboard .today-timetable-empty,
+#dashboard .no-grade-placeholder {
+    animation: dashboard-content-in .55s var(--timing-function-spring-effect) backwards;
+    animation-delay: calc(var(--content-order, 0) * 55ms);
+}
+
+#dashboard :is(.today-timetable-list, .last-grades-container) > li:nth-child(1),
+#dashboard .notebook-day[id]:nth-child(1) { --content-order: 1; }
+#dashboard :is(.today-timetable-list, .last-grades-container) > li:nth-child(2),
+#dashboard .notebook-day[id]:nth-child(2) { --content-order: 2; }
+#dashboard :is(.today-timetable-list, .last-grades-container) > li:nth-child(3),
+#dashboard .notebook-day[id]:nth-child(3) { --content-order: 3; }
+#dashboard :is(.today-timetable-list, .last-grades-container) > li:nth-child(4),
+#dashboard .notebook-day[id]:nth-child(4) { --content-order: 4; }
+#dashboard :is(.today-timetable-list, .last-grades-container) > li:nth-child(5),
+#dashboard .notebook-day[id]:nth-child(5) { --content-order: 5; }
+#dashboard :is(.today-timetable-list, .last-grades-container) > li:nth-child(n+6),
+#dashboard .notebook-day[id]:nth-child(n+6) { --content-order: 6; }
+
+/* Note qui arrive : la valeur fait un petit "pop" juste apres sa ligne. */
+#dashboard .last-grades-container > li:has(> a) .last-grade-value {
+    animation: dashboard-grade-pop .5s var(--timing-function-spring-effect) backwards;
+    animation-delay: calc(var(--content-order, 0) * 55ms + 150ms);
+}
+
+/* Seulement le depart : l'arrivee reprend le style normal de l'element (ex.
+   jours non choisis du cahier legerement transparents). */
+@keyframes dashboard-content-in {
+    from { opacity: 0; translate: 0 12px; scale: .97; }
+}
+
+@keyframes dashboard-grade-pop {
+    0% { scale: .6; }
+    60% { scale: 1.15; }
+    100% { scale: 1; }
+}
