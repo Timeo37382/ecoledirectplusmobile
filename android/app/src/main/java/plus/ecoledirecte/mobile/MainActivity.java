@@ -27,27 +27,47 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         // Apercu de l'appareil photo (lecteur de QR des Amis) : la video doit
         // pouvoir demarrer sans toucher.
-        if (getBridge() != null && getBridge().getWebView() != null) {
-            getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
-            // Camera de la page (lecteur de QR) : l'autorisation de la WebView
-            // passait par un lanceur de Capacitor qui pouvait rester sans
-            // reponse ("Ouverture de la camera..." sans fin). Si Android a deja
-            // donne l'acces camera a l'appli, on l'accorde directement a la page.
-            getBridge().getWebView().setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
-                @Override
-                public void onPermissionRequest(final PermissionRequest request) {
-                    boolean camera = Arrays.asList(request.getResources()).contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE);
-                    boolean audio = Arrays.asList(request.getResources()).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
-                    boolean granted = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
-                    if (camera && !audio && granted) {
-                        runOnUiThread(() -> request.grant(new String[] { PermissionRequest.RESOURCE_VIDEO_CAPTURE }));
-                        return;
-                    }
-                    super.onPermissionRequest(request);
-                }
-            });
-        }
+        // NOTE : on accede au WebView apres super.onCreate() pour etre certain
+        // que Capacitor a bien initialise le Bridge (sinon getBridge() peut
+        // renvoyer null et le WebChromeClient n'est jamais pose).
+        setupWebView();
         createNotificationChannel();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        // Deuxieme garde-fou : si le Bridge n'etait pas encore pret dans onCreate,
+        // on repose le WebChromeClient au retour de l'appli en avant-plan.
+        setupWebView();
+    }
+
+    private boolean webViewSetupDone = false;
+
+    private void setupWebView() {
+        if (webViewSetupDone) return;
+        if (getBridge() == null || getBridge().getWebView() == null) return;
+        webViewSetupDone = true;
+
+        // Autoplay video sans geste (flux camera du lecteur de QR).
+        getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
+
+        // Camera de la page (lecteur de QR) : si Android a deja accorde
+        // l'acces camera a l'appli, on l'accorde directement a la WebView
+        // (evite la boite native de Capacitor qui pouvait rester sans reponse).
+        getBridge().getWebView().setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                boolean camera = Arrays.asList(request.getResources()).contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+                boolean audio = Arrays.asList(request.getResources()).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+                boolean granted = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+                if (camera && !audio && granted) {
+                    runOnUiThread(() -> request.grant(new String[] { PermissionRequest.RESOURCE_VIDEO_CAPTURE }));
+                    return;
+                }
+                super.onPermissionRequest(request);
+            }
+        });
     }
 
     /**

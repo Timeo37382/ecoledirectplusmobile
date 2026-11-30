@@ -255,7 +255,17 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                     onClose={() => setScanning(false)}
                     onResult={(text) => {
                         setScanning(false);
-                        run("request", () => client.request(text), (result) => (
+                        // Le QR code contient l'URL complète (ex: https://…/app/friends?ami=CODE).
+                        // On extrait le code du paramètre "ami" si présent, sinon on utilise le texte brut.
+                        let code = text;
+                        try {
+                            const url = new URL(text);
+                            const ami = url.searchParams.get("ami");
+                            if (ami) code = ami;
+                        } catch {
+                            // text n'est pas une URL : c'est déjà un code brut, on le garde.
+                        }
+                        run("request", () => client.request(code), (result) => (
                             result.status === "friends" ? "Vous êtes maintenant amis 🎉"
                                 : result.status === "already-friends" ? "Vous êtes déjà amis."
                                     : "Demande envoyée ✓"
