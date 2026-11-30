@@ -71,30 +71,49 @@
                 background-color: rgb(228, 228, 255);
             }
 
+            /* Ecran de lancement. Uniquement opacite / echelle (GPU) : avant, le
+               logo "brillait" avec une ombre redessinee a chaque image et la
+               sortie animait un flou, ce qui saccadait sur telephone.
+               - entree : le logo apparait avec un petit rebond ;
+               - attente : il respire doucement, un halo pulse derriere ;
+               - sortie (classe fade-out, posee quand l'appli est affichee) :
+                 le logo grandit et s'efface, le fond se dissout. */
             #loading-start.fade-out {
-                animation: dark-blur-fade-out 0.4s ease-in-out forwards;
+                animation: splash-fade-out 0.45s ease forwards;
+                pointer-events: none;
             }
 
-            .light #loading-start.fade-out {
-                animation: light-blur-fade-out 0.4s ease-in-out forwards;
+            #loading-logo-wrap {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                width: 90px;
+                height: 86px;
+                translate: -50% -50%;
+            }
+
+            #loading-logo-wrap::before {
+                content: "";
+                position: absolute;
+                inset: -60%;
+                border-radius: 50%;
+                background: radial-gradient(circle, rgba(180, 190, 255, 0.35), transparent 62%);
+                opacity: 0;
+                animation: splash-halo 1.8s ease-in-out 0.35s infinite alternate;
+            }
+
+            .light #loading-logo-wrap::before {
+                background: radial-gradient(circle, rgba(63, 66, 217, 0.22), transparent 62%);
             }
 
             svg#loading-logo {
-                position: absolute;
-                top: 50%;
-                left: 50%;
-                transform: translate(-50%, -50%);
-                height: 80px;
-                animation: dark-shine 1.5s ease-in-out infinite alternate;
-            }
-
-            .light svg#loading-logo {
-                position: absolute;
-                top: 50%;
-                left: 50%;
-                transform: translate(-50%, -50%);
-                height: 80px;
-                animation: light-shine 1.5s ease-in-out infinite alternate;
+                position: relative;
+                display: block;
+                width: 100%;
+                height: 100%;
+                animation:
+                    splash-logo-in 0.6s cubic-bezier(.34, 1.56, .64, 1) both,
+                    splash-breathe 1.8s ease-in-out 0.6s infinite alternate;
             }
 
             svg#loading-logo .start {
@@ -113,70 +132,48 @@
                 stop-color: #5B42F1;
             }
 
+            #loading-start.fade-out #loading-logo-wrap {
+                animation: splash-logo-out 0.4s cubic-bezier(.4, 0, .2, 1) forwards;
+            }
+
+            #loading-start.fade-out #loading-logo-wrap::before,
             #loading-start.fade-out svg#loading-logo {
-                animation: fade-out 0.25s ease-out forwards;
+                animation-play-state: paused;
             }
 
-            @keyframes dark-shine {
-                from {
-                    -webkit-filter: drop-shadow(0 0 0px rgba(255, 255, 255, 0.4));
-                    filter: drop-shadow(0 0 0px rgba(255, 255, 255, 0.4));
-                }
-
-                to {
-                    -webkit-filter: drop-shadow(0 0 20px rgba(255, 255, 255, 0.4));
-                    filter: drop-shadow(0 0 20px rgba(255, 255, 255, 0.4));
-                }
+            @keyframes splash-logo-in {
+                from { opacity: 0; scale: 0.6; }
+                to { opacity: 1; scale: 1; }
             }
 
-            @keyframes light-shine {
-
-                /* rgb(63, 66, 217) */
-                from {
-                    -webkit-filter: drop-shadow(0 0 0px rgba(63, 66, 217, 0.6));
-                    filter: drop-shadow(0 0 0px rgba(63, 66, 217, 0.6));
-                }
-
-                to {
-                    -webkit-filter: drop-shadow(0 0 20px rgba(63, 66, 217, 0.6));
-                    filter: drop-shadow(0 0 20px rgba(63, 66, 217, 0.6));
-                }
+            @keyframes splash-breathe {
+                from { scale: 1; }
+                to { scale: 1.06; }
             }
 
-            @keyframes fade-out {
-                from {
-                    opacity: 1;
-                }
-
-                to {
-                    opacity: 0;
-                }
+            @keyframes splash-halo {
+                from { opacity: 0.25; scale: 0.85; }
+                to { opacity: 1; scale: 1.1; }
             }
 
-            @keyframes dark-blur-fade-out {
-                0% {
-                    background-color: rgba(24, 24, 41, 1);
-                    backdrop-filter: blur(8px);
-                }
-
-                100% {
-                    background-color: rgba(24, 24, 41, 0);
-                    backdrop-filter: blur(0px);
-                }
+            @keyframes splash-logo-out {
+                from { opacity: 1; scale: 1; }
+                to { opacity: 0; scale: 1.5; }
             }
 
-            @keyframes light-blur-fade-out {
-                0% {
-                    background-color: rgba(228, 228, 255, 1);
-                    backdrop-filter: blur(8px);
-                }
+            @keyframes splash-fade-out {
+                from { opacity: 1; }
+                to { opacity: 0; }
+            }
 
-                100% {
-                    background-color: rgba(228, 228, 255, 0);
-                    backdrop-filter: blur(0px);
+            @media (prefers-reduced-motion: reduce) {
+                #loading-start *,
+                #loading-start *::before {
+                    animation: none !important;
                 }
             }
         </style>
+        <div id="loading-logo-wrap">
         <svg role="img" id="loading-logo" viewBox="0 0 91 86" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M89.9985 24V0H31.9985C21.3319 0.833333 0 7.3 0 38.5C5.50049 26.5 17.499 24 21.4985 24H89.9985Z"
                 fill="url(#paint0_linear_740_7)" />
@@ -191,6 +188,7 @@
                 </linearGradient>
             </defs>
         </svg>
+        </div>
         <script>
             try {
                 function getDisplayTheme() {

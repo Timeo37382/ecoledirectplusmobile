@@ -46,8 +46,31 @@ async function edpFetch(url, fetchParams, dataType) {
     return fetch(url, fetchParams).then((response) => response[dataType]())
 }
 
-splashScreen?.classList.add("fade-out");
-setTimeout(() => splashScreen?.remove(), 500);
+// L'ecran de lancement reste jusqu'a ce que l'appli ait vraiment quelque chose
+// a l'ecran (avant : retire avant meme le premier rendu, on voyait un fond vide
+// puis le contenu apparaitre d'un coup). 3 s au plus.
+function hideSplashWhenReady() {
+    if (!splashScreen) return;
+    const startedAt = performance.now();
+    const root = document.getElementById("root");
+    const isReady = () => {
+        const content = root?.querySelector("main, form, #login, .login, #landing-page, #pop-up, h1");
+        return Boolean(content && content.getBoundingClientRect().height > 0);
+    };
+    const check = () => {
+        if (isReady() || performance.now() - startedAt > 3000) {
+            // Deux images d'avance : le contenu est peint avant le fondu.
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                splashScreen.classList.add("fade-out");
+                setTimeout(() => splashScreen.remove(), 500);
+            }));
+            return;
+        }
+        requestAnimationFrame(check);
+    };
+    requestAnimationFrame(check);
+}
+hideSplashWhenReady();
 
 createRoot(document.getElementById("root")).render(
     <StrictMode>
