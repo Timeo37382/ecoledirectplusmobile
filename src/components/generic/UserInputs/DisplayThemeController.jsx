@@ -32,15 +32,19 @@ export default function DisplayThemeController({ selected, fieldsetName, onChang
         if (!element) {
             return;
         }
-        const bounds = getZoomedBoudingClientRect(element.getBoundingClientRect());
+        // Dimensions de mise en page (offset*) et non getBoundingClientRect :
+        // celles-ci incluent les zooms des animations (menu du compte,
+        // Parametres...) et le curseur se retrouvait trop petit ou decale.
         sliderRef.current.style.top = element.offsetTop + "px ";
         sliderRef.current.style.left = element.offsetLeft + "px ";
-        sliderRef.current.style.width = bounds.width + "px ";
-        sliderRef.current.style.height = bounds.height + "px ";
+        sliderRef.current.style.width = element.offsetWidth + "px ";
+        sliderRef.current.style.height = element.offsetHeight + "px ";
     }
 
     const slideToSelectedElement = () => {
-        const targetElement = document.querySelector(`.display-theme-controller[name=${fieldsetName}] .option.selected`);
+        // Option de CE selecteur (il y en a un dans le menu du compte et un
+        // dans les Parametres).
+        const targetElement = containerRef.current?.querySelector(".option.selected");
         slideToElement(targetElement);
     }
 
@@ -93,9 +97,11 @@ export default function DisplayThemeController({ selected, fieldsetName, onChang
     
     function moveSlider(sliderOrigin, mouseOrigin, mouse) {
         let newXPos = sliderOrigin.x + (mouse.x - mouseOrigin.x);
-        const containerBounds = getZoomedBoudingClientRect(containerRef.current.getBoundingClientRect());
-        const containerPadding = parseFloat(getComputedStyle(containerRef.current).padding);
-        const sliderBounds = getZoomedBoudingClientRect(sliderRef.current.getBoundingClientRect());
+        // Largeurs de mise en page (sans les zooms d'animation) : le curseur
+        // ne peut plus sortir du selecteur.
+        const containerBounds = { width: containerRef.current.clientWidth };
+        const containerPadding = parseFloat(getComputedStyle(containerRef.current).paddingRight) || 0;
+        const sliderBounds = { width: sliderRef.current.offsetWidth };
         if (newXPos < 5) {
             newXPos = 5;
         } else if (newXPos + sliderBounds.width > containerBounds.width - containerPadding) {
@@ -151,6 +157,15 @@ export default function DisplayThemeController({ selected, fieldsetName, onChang
         document.addEventListener("touchend", handlePointerUp);
     }
     
+    // Se recale quand sa zone change de taille (ouverture du menu, rotation,
+    // police...).
+    useEffect(() => {
+        if (typeof ResizeObserver !== "function" || !containerRef.current) return undefined;
+        const observer = new ResizeObserver(() => slideToSelectedElement());
+        observer.observe(containerRef.current);
+        return () => observer.disconnect();
+    }, []);
+
     useEffect(() => {
         window.addEventListener("resize", slideToSelectedElement);
         sliderRef.current.addEventListener("pointerdown", handlePointerDown);
