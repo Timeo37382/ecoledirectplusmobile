@@ -4,6 +4,7 @@ import qrcode from "qrcode-generator";
 
 import { formatFriendCode, friendsClient, initials, inviteLink } from "../../../utils/friends";
 import Switch from "../../generic/UserInputs/Switch";
+import QrScanner from "./QrScanner";
 
 import "./Friends.css";
 
@@ -24,6 +25,15 @@ function QrCode({ text }) {
         return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
     }, [text]);
     return <div className="fr-qr" aria-label="QR code de ton invitation" dangerouslySetInnerHTML={{ __html: svg }} />;
+}
+
+function ScanIcon() {
+    return (
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true">
+            <path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <path d="M8 12h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+    );
 }
 
 function Avatar({ name }) {
@@ -47,6 +57,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
     const [busy, setBusy] = useState("");
     const [showQr, setShowQr] = useState(false);
     const [openFriend, setOpenFriend] = useState(null);
+    const [scanning, setScanning] = useState(false);
     const inviteHandled = useRef(false);
 
     const run = async (label, action, success) => {
@@ -140,62 +151,27 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
 
                 {profile && (
                     <>
-                        {/* Demandes recues, en premier */}
-                        {data.incoming.length > 0 && (
-                            <section className="fr-card fr-incoming" style={{ "--order": 0 }}>
-                                <h2 className="fr-card-title">Demandes reçues</h2>
-                                <ul className="fr-list">
-                                    {data.incoming.map((person, index) => (
-                                        <li key={person.userId} style={{ "--order": index }}>
-                                            <Avatar name={person.name} />
-                                            <span className="fr-name">{person.name}</span>
-                                            <button type="button" className="fr-button primary" disabled={busy !== ""} onClick={() => run("respond", () => client.respond(person.userId, true), `${person.name} est maintenant ton ami 🎉`)}>Accepter</button>
-                                            <button type="button" className="fr-button" disabled={busy !== ""} onClick={() => run("respond", () => client.respond(person.userId, false))} aria-label={`Refuser ${person.name}`}>✕</button>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </section>
-                        )}
-
-                        {/* Mon code */}
-                        <section className="fr-card fr-mycode" style={{ "--order": 1 }}>
-                            <h2 className="fr-card-title">Mon code ami</h2>
-                            <p className="fr-hint">Tes amis t'ajoutent avec ce code, ton QR code ou ton lien. Tu apparais comme <strong>{profile.name}</strong>.</p>
-                            <button type="button" className="fr-code" onClick={() => setShowQr((value) => !value)} aria-expanded={showQr}>
-                                {formatFriendCode(profile.code)}
-                            </button>
-                            {showQr && <QrCode text={link} />}
-                            <div className="fr-actions">
-                                <button type="button" className="fr-button primary" onClick={share}>Partager mon lien</button>
-                                <button type="button" className="fr-button" onClick={() => setShowQr((value) => !value)}>{showQr ? "Masquer le QR" : "QR code"}</button>
-                                <button type="button" className="fr-button" disabled={busy !== ""} onClick={() => run("code", () => client.newCode(), "Nouveau code créé : l'ancien ne marche plus.")}>Nouveau code</button>
-                            </div>
-                        </section>
-
-                        {/* Ajouter */}
-                        <section className="fr-card" style={{ "--order": 2 }}>
-                            <h2 className="fr-card-title">Ajouter un ami</h2>
-                            <form className="fr-add" onSubmit={sendRequest}>
-                                <input
-                                    className="fr-input"
-                                    value={codeInput}
-                                    onChange={(event) => setCodeInput(event.target.value.toUpperCase())}
-                                    placeholder="Code ami (ex. ABCD-2345)"
-                                    autoCapitalize="characters"
-                                    autoComplete="off"
-                                    spellCheck={false}
-                                    maxLength={120}
-                                />
-                                <button type="submit" className="fr-button primary" disabled={busy !== "" || !codeInput.trim()}>{busy === "request" ? "…" : "Envoyer"}</button>
-                            </form>
-                            <p className="fr-hint">Pour scanner un QR code, utilise l'appareil photo du téléphone : il ouvre le lien d'invitation.</p>
-                        </section>
-
-                        {/* Mes amis */}
-                        <section className="fr-card" style={{ "--order": 3 }}>
+                        {/* Mes amis (et demandes recues) */}
+                        <section className="fr-card" style={{ "--order": 0 }}>
                             <h2 className="fr-card-title">Mes amis{data.friends.length ? ` (${data.friends.length})` : ""}</h2>
+                            {data.incoming.length > 0 && (
+                                <>
+                                    <h3 className="fr-subtitle">Demandes reçues</h3>
+                                    <ul className="fr-list fr-incoming">
+                                        {data.incoming.map((person, index) => (
+                                            <li key={person.userId} style={{ "--order": index }}>
+                                                <Avatar name={person.name} />
+                                                <span className="fr-name">{person.name}</span>
+                                                <button type="button" className="fr-button primary" disabled={busy !== ""} onClick={() => run("respond", () => client.respond(person.userId, true), `${person.name} est maintenant ton ami 🎉`)}>Accepter</button>
+                                                <button type="button" className="fr-button" disabled={busy !== ""} onClick={() => run("respond", () => client.respond(person.userId, false))} aria-label={`Refuser ${person.name}`}>✕</button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                    {data.friends.length > 0 && <h3 className="fr-subtitle">Amis</h3>}
+                                </>
+                            )}
                             {data.friends.length === 0
-                                ? <p className="fr-empty">Pas encore d'amis : partage ton code !</p>
+                                ? (data.incoming.length === 0 && <p className="fr-empty">Pas encore d'amis.</p>)
                                 : (
                                     <ul className="fr-list">
                                         {data.friends.map((person, index) => (
@@ -225,19 +201,68 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                             )}
                         </section>
 
+                        {/* Ajouter : code ou scan du QR */}
+                        <section className="fr-card" style={{ "--order": 1 }}>
+                            <h2 className="fr-card-title">Ajouter un ami</h2>
+                            <form className="fr-add" onSubmit={sendRequest}>
+                                <button type="button" className="fr-scan-button" onClick={() => setScanning(true)} aria-label="Scanner le QR code d'un ami">
+                                    <ScanIcon />
+                                </button>
+                                <input
+                                    className="fr-input"
+                                    value={codeInput}
+                                    onChange={(event) => setCodeInput(event.target.value.toUpperCase())}
+                                    placeholder="Code ami"
+                                    autoCapitalize="characters"
+                                    autoComplete="off"
+                                    spellCheck={false}
+                                    maxLength={120}
+                                />
+                                <button type="submit" className="fr-button primary" disabled={busy !== "" || !codeInput.trim()}>{busy === "request" ? "…" : "Ajouter"}</button>
+                            </form>
+                        </section>
+
+                        {/* Mon code */}
+                        <section className="fr-card fr-mycode" style={{ "--order": 2 }}>
+                            <h2 className="fr-card-title">Mon code ami</h2>
+                            <button type="button" className="fr-code" onClick={() => setShowQr((value) => !value)} aria-expanded={showQr}>
+                                {formatFriendCode(profile.code)}
+                            </button>
+                            {showQr && <QrCode text={link} />}
+                            <p className="fr-hint fr-center">Tu apparais comme <strong>{profile.name}</strong></p>
+                            <div className="fr-actions">
+                                <button type="button" className="fr-button primary" onClick={share}>Partager</button>
+                                <button type="button" className="fr-button" onClick={() => setShowQr((value) => !value)}>{showQr ? "Masquer le QR" : "QR code"}</button>
+                                <button type="button" className="fr-button" disabled={busy !== ""} onClick={() => run("code", () => client.newCode(), "Nouveau code créé.")}>Nouveau code</button>
+                            </div>
+                        </section>
+
                         {/* Partage */}
-                        <section className="fr-card" style={{ "--order": 4 }}>
+                        <section className="fr-card" style={{ "--order": 3 }}>
                             <h2 className="fr-card-title">Ce que je partage</h2>
                             <div className="fr-switches">
                                 <Switch id="fr-share-timetable" label="Emploi du temps" checked={profile.share.timetable} onChange={(event) => setShare("timetable", event.target.checked)} disabled={busy === "share"} />
                                 <Switch id="fr-share-homework" label="Devoirs et contrôles" checked={profile.share.homework} onChange={(event) => setShare("homework", event.target.checked)} disabled={busy === "share"} />
                                 <Switch id="fr-share-grades" label="Moyennes" checked={profile.share.grades} onChange={(event) => setShare("grades", event.target.checked)} disabled={busy === "share"} />
                             </div>
-                            <p className="fr-hint">Seuls tes amis acceptés voient ce que tu partages. Désactiver un partage l'enlève tout de suite chez eux.</p>
                         </section>
                     </>
                 )}
             </div>
+
+            {scanning && (
+                <QrScanner
+                    onClose={() => setScanning(false)}
+                    onResult={(text) => {
+                        setScanning(false);
+                        run("request", () => client.request(text), (result) => (
+                            result.status === "friends" ? "Vous êtes maintenant amis 🎉"
+                                : result.status === "already-friends" ? "Vous êtes déjà amis."
+                                    : "Demande envoyée ✓"
+                        ));
+                    }}
+                />
+            )}
 
             {openFriend && (
                 <div className="fr-sheet-backdrop" onClick={(event) => { if (event.target === event.currentTarget) setOpenFriend(null); }}>
