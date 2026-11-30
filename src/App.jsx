@@ -502,7 +502,6 @@ export default function App({ edpFetch }) {
     const [userData, setUserData] = useState([]); // informations annexes de l'utilisateur qui ne relèvent pas directement d'un JSON issue de l'API d'ED que l'on a préalablement filtré et trié
 
     // utils
-    const [oldTimeoutId, setOldTimeoutId] = useState(null);
     const [isMobileLayout, setIsMobileLayout] = useState(() => window.matchMedia(`(max-width: ${WINDOW_WIDTH_BREAKPOINT_MOBILE_LAYOUT}px)`).matches); // permet de modifier le layout en fonction du type d'écran pour améliorer le responsive
     const [isTabletLayout, setIsTabletLayout] = useState(() => window.matchMedia(`(max-width: ${WINDOW_WIDTH_BREAKPOINT_TABLET_LAYOUT}px)`).matches);
     const [isFullScreen, setIsFullScreen] = useState(false);
@@ -843,9 +842,10 @@ export default function App({ edpFetch }) {
             console.clear();
             consoleLogEDPLogo();
             if (getUserSettingValue("displayTheme") === "auto") {
-                document.documentElement.classList.add(window.matchMedia('(prefers-color-scheme: dark)').matches ? "dark" : "light");
-                document.documentElement.classList.remove(window.matchMedia('(prefers-color-scheme: dark)').matches ? "light" : "dark");
-                toggleThemeTransitionAnimation();
+                animateThemeChange(() => {
+                    document.documentElement.classList.add(window.matchMedia('(prefers-color-scheme: dark)').matches ? "dark" : "light");
+                    document.documentElement.classList.remove(window.matchMedia('(prefers-color-scheme: dark)').matches ? "light" : "dark");
+                }, true);
             }
         }
         prefersDarkMode.addEventListener('change', handleOSThemeChange);
@@ -3444,22 +3444,27 @@ export default function App({ edpFetch }) {
 
     /* ################################ THEME ################################ */
 
+    // Dernier toucher / clic : le changement de theme part de cet endroit.
+    const lastPointer = useRef(null);
     useEffect(() => {
-        const metaThemeColor = document.getElementById("theme-color");
-        if (getUserSettingValue("displayTheme") === "dark") {
-            document.documentElement.classList.add("dark");
-            document.documentElement.classList.remove("light");
-            metaThemeColor.content = "#181829";
-        } else if (getUserSettingValue("displayTheme") === "light") {
-            document.documentElement.classList.add("light");
-            document.documentElement.classList.remove("dark");
-            metaThemeColor.content = "#e4e4ff";
-        } else {
-            document.documentElement.classList.add(window.matchMedia('(prefers-color-scheme: dark)').matches ? "dark" : "light");
-            document.documentElement.classList.remove(window.matchMedia('(prefers-color-scheme: dark)').matches ? "light" : "dark");
-            metaThemeColor.content = (window.matchMedia('(prefers-color-scheme: dark)').matches ? "#181829" : "#e4e4ff");
-        }
-        toggleThemeTransitionAnimation();
+        const remember = (event) => { lastPointer.current = { x: event.clientX, y: event.clientY, at: Date.now() }; };
+        window.addEventListener("pointerdown", remember, { capture: true, passive: true });
+        return () => window.removeEventListener("pointerdown", remember, { capture: true });
+    }, []);
+
+    const isFirstThemeApply = useRef(true);
+    useEffect(() => {
+        const apply = () => {
+            const metaThemeColor = document.getElementById("theme-color");
+            const setting = getUserSettingValue("displayTheme");
+            const dark = setting === "dark" || (setting !== "light" && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            document.documentElement.classList.add(dark ? "dark" : "light");
+            document.documentElement.classList.remove(dark ? "light" : "dark");
+            metaThemeColor.content = dark ? "#181829" : "#e4e4ff";
+        };
+        const animated = !isFirstThemeApply.current;
+        isFirstThemeApply.current = false;
+        animateThemeChange(apply, animated);
     }, [getUserSettingValue("displayTheme")]);
 
 
@@ -3473,18 +3478,41 @@ export default function App({ edpFetch }) {
 
 
 
-    function toggleThemeTransitionAnimation() {
-        if (getUserSettingValue("displayMode") === "balanced" || getUserSettingValue("displayMode") === "performance") {
-            return 0;
+    /**
+     * Change de theme avec un cercle qui s'ouvre depuis le dernier toucher.
+     * Avant : chaque element de la page animait sa couleur, son fond et son
+     * ombre (classe .switching-theme) : des milliers de transitions a la fois,
+     * quelques images par seconde sur telephone. Desormais une "View
+     * Transition" : le navigateur capture l'ecran avant / apres et anime les
+     * deux images (carte graphique), quelle que soit la taille de la page.
+     * Sans cette API (anciens navigateurs), mode performance ou animations
+     * reduites : changement immediat.
+     */
+    function animateThemeChange(apply, animated) {
+        const canAnimate = animated
+            && typeof document.startViewTransition === "function"
+            && getUserSettingValue("displayMode") !== "performance"
+            && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+            && document.visibilityState === "visible";
+        if (!canAnimate) {
+            apply();
+            return;
         }
-        //  vérifie l'existence d'un timeout actif
-        if (oldTimeoutId) {
-            // un timeout était déjà en cours, on le supprime
-            clearTimeout(oldTimeoutId);
+        const pointer = lastPointer.current && Date.now() - lastPointer.current.at < 2000
+            ? lastPointer.current
+            : { x: window.innerWidth / 2, y: 0 };
+        const radius = Math.hypot(Math.max(pointer.x, window.innerWidth - pointer.x), Math.max(pointer.y, window.innerHeight - pointer.y));
+        try {
+            const transition = document.startViewTransition(apply);
+            transition.ready.then(() => {
+                document.documentElement.animate(
+                    { clipPath: [`circle(0px at ${pointer.x}px ${pointer.y}px)`, `circle(${radius}px at ${pointer.x}px ${pointer.y}px)`] },
+                    { duration: 550, easing: "cubic-bezier(.4, 0, .2, 1)", pseudoElement: "::view-transition-new(root)" },
+                );
+            }).catch(() => {});
+        } catch {
+            apply();
         }
-        document.documentElement.classList.add("switching-theme");
-        const timeoutId = setTimeout(() => { document.documentElement.classList.remove("switching-theme") }, 500);
-        setOldTimeoutId(timeoutId);
     }
 
     /* ################################ MODE D'AFFICHAGE ################################ */

@@ -502,3 +502,14 @@ summary,
 [tabindex] {
     touch-action: manipulation;
 }
+
+/* Changement de theme (voir animateThemeChange dans App.jsx) : le nouvel
+   ecran s'ouvre en cercle par-dessus l'ancien, sans fondu. */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+    z-index: 9999;
+}
