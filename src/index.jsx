@@ -3,6 +3,15 @@ import { createRoot } from "react-dom/client"
 import DOMNotification from "./components/generic/PopUps/Notification";
 import App from "./App";
 import { getOS } from "./utils/utils";
+
+// Appli Android (APK) : pas de zoom a deux doigts, comme une appli native.
+// (Le site dans un navigateur garde le zoom, utile pour l'accessibilite.)
+if (window.Capacitor?.isNativePlatform?.()) {
+    document.querySelector('meta[name="viewport"]')?.setAttribute(
+        "content",
+        "width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover",
+    );
+}
 // import reportWebVitals from './reportWebVitals';
 
 // import { HelmetProvider } from 'react-helmet';
