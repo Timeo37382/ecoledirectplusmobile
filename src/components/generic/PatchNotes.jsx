@@ -1,6 +1,7 @@
 import InfoPopUp from "./PopUps/InfoPopUp";
 import { Link } from "react-router-dom";
 import "./PatchNotes.css";
+import LineIcon from "../graphics/LineIcon";
 
 const contributors = [
     "saumon-brule",
@@ -22,15 +23,15 @@ export default function PatchNotes({ currentEDPVersion, onClose }) {
 
     return (
         <div id="patch-notes">
-            <InfoPopUp type="info" header={"Nouvelle mise à jour EDP ! 🎊 v" + currentEDPVersion} subHeader={"09 septembre 2026"} contentTitle={"Patch notes :"} onClose={onClose} >
+            <InfoPopUp type="info" header={"Nouvelle mise à jour EDP ! v" + currentEDPVersion} subHeader={"09 septembre 2026"} contentTitle={"Patch notes :"} onClose={onClose} >
                 <div>
                     <hr />
                     <p className="first-paragraph">
-                        Grande nouvelle pour fêter la rentrée 🥳
+                        Grande nouvelle pour fêter la rentrée !
                     </p>
                     <h3 className="sub-header">Nouveautés</h3>
                     Après 1 an et demi sans mise à jour majeure, du fait d'une réécriture d'une partie du code d'EDP (encore en cours),
-                    cette mise à jour introduit une fonctionnalité très attendue sur EDP :<br/>✨ l'emploi du temps ✨<br/> Vous pouvez profiter de cet emploi du temps enrichi de fonctionnalités de qualité de vie exclusives grâce à la contribution appréciée de <a href="https://github.com/mTxBeN" target="_blank">mTxBeN</a>.
+                    cette mise à jour introduit une fonctionnalité très attendue sur EDP :<br/><LineIcon name="sparkles" /> l'emploi du temps <LineIcon name="sparkles" /><br/> Vous pouvez profiter de cet emploi du temps enrichi de fonctionnalités de qualité de vie exclusives grâce à la contribution appréciée de <a href="https://github.com/mTxBeN" target="_blank">mTxBeN</a>.
                     {contributors && <>
                         <h3 className="sub-header">Contributeurs</h3>
                         {contributors.length > 1
@@ -69,7 +70,7 @@ export default function PatchNotes({ currentEDPVersion, onClose }) {
                         <li>C'est plutôt positif de connaître là où on excelle grâce aux points forts, et bien découvrez maintenant là où vous êtes le plus mauvais grâce aux <b>points faibles</b>. Une bonne occasion de s'améliorer !</li>
                         <li>Accédez dès maintenant à vos <b>documents administratifs</b> sur Ecole Directe Plus depuis la page de compte</li>
                         <li>Si votre école le permet, vous pourrez maintenant voir votre <b>rang</b> dans chaque matières</li>
-                        <li>Les comptes <b>profs</b> sont maintenant compatibles avec EDP. Il y a maintenant un message spécial pour leur dire qu'il ne peuvent pas utiliser l'application 🤡</li>
+                        <li>Les comptes <b>profs</b> sont maintenant compatibles avec EDP. Il y a maintenant un message spécial pour leur dire qu'il ne peuvent pas utiliser l'application.</li>
                         <li>Le graphique sélectionné sera maintenant <b>sauvegardé</b> pour vos prochaines consultations</li>
                     </ul>
                     <h3 className="sub-header">Améliorations</h3>

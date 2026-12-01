@@ -24,6 +24,7 @@ import "./Settings.css";
 // graphics
 import RefreshIcon from "../../graphics/RefreshIcon";
 import ToggleEnd from "../../graphics/ToggleEnd";
+import LineIcon from "../../graphics/LineIcon";
 
 export default function Settings({ usersSettings, accountsList, getCurrentSchoolYear, resetUserData }) {
     const { isStandaloneApp, promptInstallPWA, useUserSettings, globalSettings, isTabletLayout } = useContext(AppContext);
@@ -163,14 +164,14 @@ export default function Settings({ usersSettings, accountsList, getCurrentSchool
                         <Switch
                             id="period-event-cb"
                             ref={periodEventCheckbox}
-                            label={<span>Thèmes saisonniers ✨</span>}
+                            label={<span>Thèmes saisonniers <LineIcon name="sparkles" /></span>}
                             checked={isPeriodEventEnabled}
                             onChange={handleIsPeriodEventEnabledChange}
                         />
                     </div>
 
                     <div className="setting" id="party-mode">
-                        <Switch id="party-mode-cb" ref={partyModeCheckbox} label={<span>Mode festif 🎉</span>} checked={settings.get("isPartyModeEnabled")} onChange={(event) => { settings.set("isPartyModeEnabled", event.target.checked); if (event.target.checked) { confettiAnimation() } }} />
+                        <Switch id="party-mode-cb" ref={partyModeCheckbox} label={<span>Mode festif <LineIcon name="party" /></span>} checked={settings.get("isPartyModeEnabled")} onChange={(event) => { settings.set("isPartyModeEnabled", event.target.checked); if (event.target.checked) { confettiAnimation() } }} />
                     </div>
                 </section>
 

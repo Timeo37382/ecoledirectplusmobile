@@ -4,11 +4,12 @@ import { Link } from "react-router-dom";
 import { AppContext } from "../../../App";
 
 import "./UpdatesBanner.css";
+import LineIcon from "../../graphics/LineIcon";
 
 // Nouveautes detectees depuis la derniere visite (voir utils/notifications.js).
 // Restent affichees jusqu'a ce que l'eleve touche "Tout vu".
 
-const TYPE_ICONS = { grade: "★", homework: "✎", message: "✉", course: "⚠", schoollife: "!", document: "▤" };
+const TYPE_ICONS = { grade: "star", homework: "pencil", message: "mail", course: "alert", schoollife: "info", document: "document" };
 const COLLAPSED_COUNT = 4;
 
 export default function UpdatesBanner() {
@@ -30,7 +31,7 @@ export default function UpdatesBanner() {
                 {shown.map((event) => (
                     <li key={event.id}>
                         <Link to={`/app/${activeAccount}/${event.path}`} className={`updates-banner-item ${event.type}`}>
-                            <span className="updates-banner-icon" aria-hidden="true">{TYPE_ICONS[event.type] ?? "•"}</span>
+                            <span className="updates-banner-icon" aria-hidden="true"><LineIcon name={TYPE_ICONS[event.type] ?? "info"} /></span>
                             <span className="updates-banner-text">
                                 <span className="updates-banner-title">{event.title}</span>
                                 {event.body && <span className="updates-banner-body">{event.body}</span>}

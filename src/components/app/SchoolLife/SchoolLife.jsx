@@ -3,6 +3,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppContext } from "../../../App";
 
 import "./SchoolLife.css";
+import LineIcon from "../../graphics/LineIcon";
 
 /**
  * Vie scolaire detaillee (route /app/:userId/school-life).
@@ -281,7 +282,7 @@ export default function SchoolLife({ schoolLife, fetchSchoolLife, isLoggedIn, ac
                                 {[0, 1, 2].map((index) => <li key={index} className="sl-event skeleton" />)}
                             </ul>
                         ) : filtered.length === 0 ? (
-                            <p className="sl-empty">{`Aucun${selected === "absence" || selected === "sanction" ? "e" : ""} ${KINDS[selected].label.toLowerCase()} cette année. 🎉`}</p>
+                            <p className="sl-empty">{`Aucun${selected === "absence" || selected === "sanction" ? "e" : ""} ${KINDS[selected].label.toLowerCase()} cette année.`} <LineIcon name="party" /></p>
                         ) : (
                             months.map((month) => (
                                 <div className="sl-month" key={month.label}>

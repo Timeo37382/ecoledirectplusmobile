@@ -12,6 +12,7 @@ import FriendSheet from "./FriendSheet";
 import QrScanner from "./QrScanner";
 
 import "./Friends.css";
+import LineIcon from "../../graphics/LineIcon";
 
 /**
  * Amis (route /app/:userId/friends).
@@ -139,7 +140,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                 const waiting = new Set((before?.outgoing ?? []).map((person) => person.userId));
                 const accepted = result.friends.filter((person) => waiting.has(person.userId));
                 if (accepted.length > 0) {
-                    setMessage({ ok: true, text: `${accepted.map((person) => person.name).join(", ")} ${accepted.length > 1 ? "ont" : "a"} accepté ta demande 🎉` });
+                    setMessage({ ok: true, text: `${accepted.map((person) => person.name).join(", ")} ${accepted.length > 1 ? "ont" : "a"} accepté ta demande` });
                 }
                 setData(result);
             }).catch(() => {});
@@ -165,9 +166,9 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
         localStorage.removeItem("edp-pending-friend-code");
         if (location.search) navigate(location.pathname, { replace: true });
         run("request", () => client.request(code), (result) => (
-            result.status === "friends" ? "Vous êtes maintenant amis 🎉"
+            result.status === "friends" ? "Vous êtes maintenant amis !"
                 : result.status === "already-friends" ? "Vous êtes déjà amis."
-                    : "Demande envoyée ✓"
+                    : "Demande envoyée"
         ));
     }, [client, data]);
 
@@ -191,7 +192,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
             text: `Mon code ami EDP Mobile : ${formatFriendCode(profile.code)}`,
             url: link,
         });
-        if (result === "copied") setMessage({ ok: true, text: "Lien d'invitation copié ✓" });
+        if (result === "copied") setMessage({ ok: true, text: "Lien d'invitation copié" });
         if (result === "failed") setMessage({ ok: false, text: link });
     };
 
@@ -199,9 +200,9 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
         event.preventDefault();
         if (!isCompleteCode(codeInput)) return;
         run("request", () => client.request(codeInput), (result) => (
-            result.status === "friends" ? "Vous êtes maintenant amis 🎉"
+            result.status === "friends" ? "Vous êtes maintenant amis !"
                 : result.status === "already-friends" ? "Vous êtes déjà amis."
-                    : "Demande envoyée ✓"
+                    : "Demande envoyée"
         )).then((result) => { if (result) setCodeInput(""); });
     };
 
@@ -220,9 +221,9 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
             // text n'est pas une URL : c'est déjà un code brut, on le garde.
         }
         run("request", () => client.request(code), (result) => (
-            result.status === "friends" ? "Vous êtes maintenant amis 🎉"
+            result.status === "friends" ? "Vous êtes maintenant amis !"
                 : result.status === "already-friends" ? "Vous êtes déjà amis."
-                    : "Demande envoyée ✓"
+                    : "Demande envoyée"
         ));
     };
 
@@ -270,7 +271,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                                             <li key={person.userId} style={{ "--order": index }}>
                                                 <Avatar name={person.name} />
                                                 <span className="fr-name">{person.name}</span>
-                                                <button type="button" className="fr-button primary" disabled={busy !== ""} onClick={() => run("respond", () => client.respond(person.userId, true), `${person.name} est maintenant ton ami 🎉`)}>Accepter</button>
+                                                <button type="button" className="fr-button primary" disabled={busy !== ""} onClick={() => run("respond", () => client.respond(person.userId, true), `${person.name} est maintenant ton ami !`)}>Accepter</button>
                                                 <button type="button" className="fr-button" disabled={busy !== ""} onClick={() => run("respond", () => client.respond(person.userId, false))} aria-label={`Refuser ${person.name}`}>✕</button>
                                             </li>
                                         ))}
@@ -316,7 +317,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                             points={duels.points}
                             busy={busy !== ""}
                             onNew={() => (data.friends.length > 0 ? setDuelTarget(null) : setMessage({ ok: false, text: "Ajoute d'abord un ami pour le défier." }))}
-                            onRespond={(id, accept, estimate) => run("duel", () => client.duelRespond(id, accept, estimate), accept ? "Défi relevé ⚔️" : "Défi refusé.").then(loadDuels)}
+                            onRespond={(id, accept, estimate) => run("duel", () => client.duelRespond(id, accept, estimate), accept ? "Défi relevé !" : "Défi refusé.").then(loadDuels)}
                             onCancel={(id) => run("duel", () => client.duelCancel(id), "Duel annulé.").then(loadDuels)}
                         />
 
@@ -387,7 +388,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
 
             {message && (
                 <p key={message.text} className={`fr-toast ${message.ok ? "ok" : "error"}`} role="status" onClick={() => setMessage(null)}>
-                    {message.text}
+                    <LineIcon name={message.ok ? "checkCircle" : "alert"} /> {message.text}
                 </p>
             )}
 
@@ -421,7 +422,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                     fetchHomeworks={fetchHomeworks}
                     busy={busy !== ""}
                     onClose={() => setDuelTarget(undefined)}
-                    onCreate={(duel) => run("duel", () => client.duelCreate(duel), "Duel lancé ⚔️ Tes amis vont recevoir l'invitation.").then((result) => {
+                    onCreate={(duel) => run("duel", () => client.duelCreate(duel), "Duel lancé ! Tes amis vont recevoir l'invitation.").then((result) => {
                         loadDuels();
                         return Boolean(result);
                     })}

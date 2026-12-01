@@ -10,6 +10,7 @@ import DateSelector from "./Calendar";
 import { adjacentSchoolDate, dayProgress, firstUpcomingHomeworkDate } from "./homeworkUi";
 
 import "./MobileHomeworks.css";
+import LineIcon from "../../graphics/LineIcon";
 
 /**
  * Cahier de texte sur telephone / tablette.
@@ -182,7 +183,7 @@ export default function MobileHomeworks() {
                         {[0, 1].map((index) => <div key={index} className="mhw-task-card"><DetailedTask task={{}} userHomeworks={userHomeworks} day={selectedDate} /></div>)}
                     </div>
                 ) : tasks.length === 0 && sessionContents.length === 0 ? (
-                    <p className="mhw-empty">Rien à faire pour ce jour-là. 🎉</p>
+                    <p className="mhw-empty">Rien à faire pour ce jour-là. <LineIcon name="party" /></p>
                 ) : (
                     <>
                         {visibleTasks.length > 0 ? (
@@ -194,7 +195,7 @@ export default function MobileHomeworks() {
                                 ))}
                             </div>
                         ) : tasks.length > 0 && (
-                            <p className="mhw-empty">Tout est fait pour ce jour-là. ✓</p>
+                            <p className="mhw-empty">Tout est fait pour ce jour-là. <LineIcon name="checkCircle" /></p>
                         )}
 
                         {sessionContents.length > 0 && (

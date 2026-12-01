@@ -30,6 +30,7 @@ import { subjectKey, useSubjectColors } from "../../../utils/subjectColors";
 import { anonymizeTeacher, textToHSL } from "../../../utils/utils";
 import WalkingCanardman from "../../graphics/WalkingCanardman";
 import { AppContext } from "../../../App";
+import LineIcon from "../../graphics/LineIcon";
 
 const WEEK_DAYS = 7;
 const THREE_DAY_WINDOW = 3;
@@ -259,7 +260,7 @@ function CourseCard({ course, gridStart, gridEnd, onSelect, isStreamerModeEnable
             aria-label={`${course.subject}, de ${format(course.start, "HH:mm")} à ${format(course.end, "HH:mm")}, ${course.status}${course.devoirAFaire ? ", devoir à faire" : ""}`}
         >
             <span className="course-accent" aria-hidden="true" />
-            {course.devoirAFaire && <span className="course-homework-alert" aria-hidden="true">✎</span>}
+            {course.devoirAFaire && <span className="course-homework-alert" aria-hidden="true"><LineIcon name="pencil" /></span>}
             {course.isModified && !course.isCancelled && <span className="course-modified-alert" title="Cours modifié"><WarningSign /></span>}
             <span className="course-title">{course.subject}</span>
             <span className="course-time">{format(course.start, "HH:mm")}–{format(course.end, "HH:mm")}</span>

@@ -1,0 +1,8 @@
+/* Icones au trait (LineIcon.jsx) : taille du texte, alignees sur la ligne. */
+.line-icon {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 1.15em;
+    height: 1.15em;
+    vertical-align: -0.2em;
+}

@@ -8,6 +8,7 @@ import { subjectKey, useSubjectColors } from "../../../utils/subjectColors";
 import { anonymizeTeacher } from "../../../utils/utils";
 
 import "./TodayTimetable.css";
+import LineIcon from "../../graphics/LineIcon";
 
 // Apercu de l'emploi du temps sur l'accueil : la journee en cours, ou la
 // prochaine journee de cours si celle d'aujourd'hui est terminee.
@@ -195,7 +196,7 @@ export default function TodayTimetable({ activeAccount, accountId, isLoggedIn, f
                             <div className="today-timetable-heading">
                                 <p className="today-timetable-day">{dayLabel(day, now)}</p>
                                 <p className="today-timetable-summary">{summary}</p>
-                                {changesCount > 0 && <p className="today-timetable-changes">⚠ {changesCount} changement{changesCount > 1 ? "s" : ""}</p>}
+                                {changesCount > 0 && <p className="today-timetable-changes"><LineIcon name="alert" /> {changesCount} changement{changesCount > 1 ? "s" : ""}</p>}
                             </div>
                             <ol className="today-timetable-list">
                                 {dayCourses.map((course) => {

@@ -3,6 +3,7 @@ import { differenceInCalendarDays, format, formatDistanceToNowStrict, parseISO }
 import { fr } from "date-fns/locale";
 
 import { Avatar } from "./Avatar";
+import LineIcon from "../../graphics/LineIcon";
 
 /**
  * Fiche d'un ami : ce qu'il partage (emploi du temps, nos cours en commun
@@ -283,7 +284,7 @@ export default function FriendSheet({ friend, client, busy, onRemove, onClose, o
 
                     {onChallenge && (
                         <button type="button" className="fr-button primary fr-challenge" onClick={onChallenge}>
-                            Défier {friend.name} ⚔️
+                            <LineIcon name="swords" /> Défier {friend.name}
                         </button>
                     )}
 

@@ -6,6 +6,7 @@ import BottomSheet from "./PopUps/BottomSheet";
 import Copyleft from "../graphics/Copyleft"
 
 import "./Policy.css";
+import LineIcon from "../graphics/LineIcon";
 
 /*
  * Mentions legales, politique de confidentialite et conditions d'utilisation
@@ -53,10 +54,10 @@ export default function Policy({ onCloseNavigateURL }) {
 
         <h4 className="sub-header">En bref</h4>
         <ul>
-            <p className="legal-content">🔁 Pour te connecter et afficher tes données, l'appli passe par notre serveur, qui relaie à EcoleDirecte <b>sans rien enregistrer</b>.</p>
-            <p className="legal-content">🔔 Seule l'option <b>« Notifications appli fermée »</b> conserve tes identifiants sur le serveur, chiffrés, et seulement tant qu'elle est activée.</p>
-            <p className="legal-content">🚫 Aucun cookie, aucune publicité, aucune mesure d'audience, aucune revente de données.</p>
-            <p className="legal-content">🧮 Les moyennes et statistiques sont calculées sur ton appareil.</p>
+            <p className="legal-content"><LineIcon name="relay" /> Pour te connecter et afficher tes données, l'appli passe par notre serveur, qui relaie à EcoleDirecte <b>sans rien enregistrer</b>.</p>
+            <p className="legal-content"><LineIcon name="bell" /> Seule l'option <b>« Notifications appli fermée »</b> conserve tes identifiants sur le serveur, chiffrés, et seulement tant qu'elle est activée.</p>
+            <p className="legal-content"><LineIcon name="block" /> Aucun cookie, aucune publicité, aucune mesure d'audience, aucune revente de données.</p>
+            <p className="legal-content"><LineIcon name="calculator" /> Les moyennes et statistiques sont calculées sur ton appareil.</p>
         </ul>
 
         <h4 className="sub-header">1. Qui est responsable de quoi ?</h4>

@@ -30,6 +30,7 @@ import TextInput from "../../generic/UserInputs/TextInput";
 import MessageComposer from "./MessageComposer";
 import { useCreateNotification } from "../../generic/PopUps/Notification";
 import { decodeBase64 } from "../../../utils/utils";
+import LineIcon from "../../graphics/LineIcon";
 
 
 export default function Messaging({ isLoggedIn, activeAccount, fetchMessages, fetchMessageContent, fetchMessageMarkAsUnread, renameFolder, deleteFolder, createFolder, archiveMessage, unarchiveMessage, moveMessage, deleteMessage, fetchMessageContacts, sendMessage }) {
@@ -439,12 +440,12 @@ export default function Messaging({ isLoggedIn, activeAccount, fetchMessages, fe
                                 qu'on faisait defiler les messages). */}
                             {canCompose && !isEditingFolder && !isTabletLayout && (
                                 <button type="button" className="compose-message-button" onClick={() => openComposer()}>
-                                    <span aria-hidden="true">✎</span> Nouveau message
+                                    <LineIcon name="pencil" /> Nouveau message
                                 </button>
                             )}
                             {canCompose && !isEditingFolder && isTabletLayout && selectedMessage === null && composerDraft === null && createPortal(
                                 <button type="button" className="compose-message-fab" onClick={() => openComposer()} aria-label="Nouveau message">
-                                    <span aria-hidden="true">✎</span> Écrire
+                                    <LineIcon name="pencil" /> Écrire
                                 </button>,
                                 document.body,
                             )}
