@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit;
  */
 public class CatchUpWorker extends Worker {
 
-    private static final String SERVER = "https://ecoledirectplusmobile.vercel.app";
+    private static final String SERVER = "https://" + WebMirror.HOST;
     private static final String PERIODIC = "edp-catch-up";
     private static final String NOW = "edp-catch-up-now";
     private static final String NEXT = "edp-catch-up-next";

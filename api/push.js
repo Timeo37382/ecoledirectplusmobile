@@ -284,7 +284,7 @@ function setupWebPush() {
     const publicKey = process.env.VAPID_PUBLIC_KEY;
     const privateKey = process.env.VAPID_PRIVATE_KEY;
     if (!publicKey || !privateKey) return false;
-    webpush.setVapidDetails("https://ecoledirectplusmobile.vercel.app", publicKey, privateKey);
+    webpush.setVapidDetails("https://www.edpmobile.fr", publicKey, privateKey);
     return true;
 }
 

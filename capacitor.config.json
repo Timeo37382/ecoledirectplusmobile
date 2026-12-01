@@ -3,7 +3,7 @@
     "appName": "EDP Mobile",
     "webDir": "capacitor-www",
     "server": {
-        "url": "https://ecoledirectplusmobile.vercel.app",
+        "url": "https://www.edpmobile.fr",
         "errorPath": "index.html",
         "androidScheme": "https"
     },

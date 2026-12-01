@@ -8,6 +8,7 @@ import WhatsNew, { WHATS_NEW_VERSION } from "./generic/WhatsNew";
 import ProxyErrorNotification from "./Errors/ProxyErrorNotification";
 import InstallAppPopUp from "./generic/PopUps/InstallAppPopUp";
 import AppUpdatePrompt from "./generic/PopUps/AppUpdatePrompt";
+import MovedPopUp, { isOldAddress } from "./generic/PopUps/MovedPopUp";
 
 import { useCreateNotification } from "./generic/PopUps/Notification";
 import A2FLogin from "./Login/A2FLogin";
@@ -485,7 +486,8 @@ export default function Root({ currentEDPVersion, token, accountsList, fakeLogin
             {proxyError && <ProxyErrorNotification />}
             {/* Telephone et ordinateur, sur toutes les pages : proposer
                 d'installer l'app. Attend que les autres pop-ups soient fermees. */}
-            <InstallAppPopUp blocked={(popUp !== false && popUp !== undefined && popUp !== null) || showWhatsNew} />
+            <InstallAppPopUp blocked={(popUp !== false && popUp !== undefined && popUp !== null) || showWhatsNew || isOldAddress()} />
+            <MovedPopUp />
             {/* Appli Android : nouvelle version de l'APK disponible. */}
             {window.Capacitor?.isNativePlatform?.() && <AppUpdatePrompt blocked={(popUp !== false && popUp !== undefined && popUp !== null) || showWhatsNew} />}
             <Outlet />

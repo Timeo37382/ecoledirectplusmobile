@@ -59,7 +59,7 @@ public class MainActivity extends BridgeActivity {
         // Ouverte depuis une notification affichee par l'appli : bonne page.
         String url = notificationUrl(getIntent());
         if (url != null && savedInstanceState == null && getBridge() != null && getBridge().getWebView() != null) {
-            getBridge().getWebView().loadUrl("https://ecoledirectplusmobile.vercel.app" + url);
+            getBridge().getWebView().loadUrl("https://" + WebMirror.HOST + url);
         }
     }
 

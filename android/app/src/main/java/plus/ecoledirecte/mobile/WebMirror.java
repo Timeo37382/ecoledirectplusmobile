@@ -38,7 +38,7 @@ import java.util.regex.Pattern;
  */
 public final class WebMirror {
 
-    static final String HOST = "ecoledirectplusmobile.vercel.app";
+    static final String HOST = "www.edpmobile.fr";
     private static final String ORIGIN = "https://" + HOST;
     private static final String DIR = "web-mirror";
     private static final Pattern FILES = Pattern.compile("(?:^|[^\\w])/?((?:assets|fonts|images)/[\\w./-]+\\.(?:js|css|woff2?|ttf|png|svg|webp|jpg|ico))");

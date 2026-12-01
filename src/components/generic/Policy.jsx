@@ -40,7 +40,7 @@ export default function Policy({ onCloseNavigateURL }) {
         <h3 className="part-header">Mentions légales</h3>
 
         <h4 className="sub-header">Éditeur</h4>
-        <li className="legal-content">EDP Mobile (ecoledirectplusmobile.vercel.app) est un service gratuit, sans publicité, édité à titre non professionnel par un particulier, développeur indépendant. Conformément à l'article 6, III, 2 de la loi n° 2004-575 du 21 juin 2004 pour la confiance dans l'économie numérique, l'éditeur non professionnel peut ne pas publier son identité ; ses éléments d'identification sont connus de l'hébergeur.</li>
+        <li className="legal-content">EDP Mobile (edpmobile.fr) est un service gratuit, sans publicité, édité à titre non professionnel par un particulier, développeur indépendant. Conformément à l'article 6, III, 2 de la loi n° 2004-575 du 21 juin 2004 pour la confiance dans l'économie numérique, l'éditeur non professionnel peut ne pas publier son identité ; ses éléments d'identification sont connus de l'hébergeur.</li>
         <li className="legal-content">Directeur de la publication et contact : via le <ExternalLink href={CONTACT_URL}>dépôt GitHub d'EDP Mobile</ExternalLink> (onglet « Issues »). N'écris jamais ton mot de passe ni d'information personnelle dans un ticket : il est public.</li>
         <li className="legal-content">EDP Mobile est une version modifiée d'<ExternalLink href="https://github.com/Magic-Fishes/Ecole-Directe-Plus">Ecole Directe Plus</ExternalLink>, logiciel libre créé par le groupe Magic-Fish. <b>EDP Mobile n'est affilié ni à EcoleDirecte, ni à la société Aplim qui l'édite, ni à l'équipe officielle d'Ecole Directe Plus.</b> « EcoleDirecte » est une marque d'Aplim.</li>
 
