@@ -18,7 +18,7 @@ public class BootReceiver extends BroadcastReceiver {
             case Intent.ACTION_MY_PACKAGE_REPLACED:
             case "android.intent.action.QUICKBOOT_POWERON":
             case "com.htc.intent.action.QUICKBOOT_POWERON":
-                CatchUpWorker.runSoon(context.getApplicationContext());
+                CatchUpWorker.ensure(context);
                 break;
             default:
                 break;

@@ -216,6 +216,14 @@ public class EdpDevicePlugin extends Plugin {
 
     /* ---------- Rattrapage des notifications (CatchUpWorker) ---------- */
 
+    /** Adresse d'abonnement confirmee par le serveur ("" si aucune). */
+    @PluginMethod
+    public void pushEndpoint(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("endpoint", EdpNotifier.prefs(getContext()).getString(CatchUpWorker.CONFIRMED, ""));
+        call.resolve(result);
+    }
+
     @PluginMethod
     public void setPushEndpoint(PluginCall call) {
         CatchUpWorker.configure(getContext(), call.getString("endpoint", ""));

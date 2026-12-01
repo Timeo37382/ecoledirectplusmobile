@@ -62,16 +62,38 @@ async function nativePushToken() {
  * "edp-native-push", voir App.jsx) ; toucher une notification -> ouvre la
  * bonne page. A appeler une fois au demarrage.
  */
-/** Donne a la partie native l'adresse d'abonnement (vide = plus de rattrapage). */
+/** Donne a la partie native l'adresse d'abonnement (vide = notifications desactivees). */
 function syncNativeCatchUp() {
     const endpoint = globalThis.localStorage?.getItem(NATIVE_ENDPOINT_KEY) ?? "";
     import("./native").then(({ EdpDevice }) => EdpDevice.setPushEndpoint({ endpoint })).catch(() => {});
 }
 
+/**
+ * Au lancement : l'adresse d'abonnement peut manquer a la page (memoire
+ * effacee) alors que le serveur envoie bien les notifications. La partie
+ * native la connait (confirmee par le serveur) : on la remet.
+ */
+async function restoreNativeEndpoint() {
+    const local = globalThis.localStorage?.getItem(NATIVE_ENDPOINT_KEY);
+    try {
+        const { EdpDevice } = await import("./native");
+        if (local) {
+            await EdpDevice.setPushEndpoint({ endpoint: local });
+            return;
+        }
+        const { endpoint } = await EdpDevice.pushEndpoint();
+        if (typeof endpoint === "string" && endpoint.startsWith("fcm:")) {
+            globalThis.localStorage?.setItem(NATIVE_ENDPOINT_KEY, endpoint);
+        }
+    } catch {
+        // ancienne APK : rien
+    }
+}
+
 export async function initNativePush() {
     if (!isNative()) return;
-    // Rattrapage des notifications perdues (APK 1.0.14+, CatchUpWorker.java).
-    syncNativeCatchUp();
+    // Rattrapage des notifications perdues (CatchUpWorker.java).
+    restoreNativeEndpoint();
     // Notification rattrapee alors que l'appli est ouverte (CatchUpWorker.java).
     import("./native").then(({ EdpDevice }) => EdpDevice.addListener("pushCatchUp", (event) => {
         window.dispatchEvent(new CustomEvent("edp-native-push", { detail: event }));

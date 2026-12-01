@@ -39,6 +39,8 @@ public class MainActivity extends BridgeActivity {
         // sert de filet si jamais il ne l'etait pas encore.
         setupWebView();
         createNotificationChannel();
+        // Rattrapage des notifications perdues (sans attendre la page).
+        CatchUpWorker.ensure(this);
         // Ouverte depuis une notification affichee par l'appli : bonne page.
         String url = notificationUrl(getIntent());
         if (url != null && savedInstanceState == null && getBridge() != null && getBridge().getWebView() != null) {

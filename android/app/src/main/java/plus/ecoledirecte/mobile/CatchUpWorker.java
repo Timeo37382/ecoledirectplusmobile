@@ -65,22 +65,59 @@ public class CatchUpWorker extends Worker {
     }
     static final String ENDPOINT = "endpoint";
     private static final String SINCE = "since";
+    /** Notifications desactivees dans l'appli : pas de rattrapage. */
+    private static final String DISABLED = "disabled";
+    /** Adresse confirmee par le serveur (abonnement actif). */
+    static final String CONFIRMED = "confirmed";
 
     public CatchUpWorker(@NonNull Context context, @NonNull WorkerParameters params) {
         super(context, params);
     }
 
-    /** Appele par la page (EdpDevice.setPushEndpoint). Endpoint vide : arrete. */
+    /**
+     * Au lancement et au demarrage du telephone : l'appli retrouve elle-meme
+     * son jeton Firebase (elle ne depend pas de la memoire de la page) et
+     * active le rattrapage. Le serveur dira s'il connait cet appareil.
+     */
+    static void ensure(Context context) {
+        Context app = context.getApplicationContext();
+        if (EdpNotifier.prefs(app).getBoolean(DISABLED, false)) return;
+        try {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnSuccessListener((token) -> {
+                if (token == null || token.isEmpty()) return;
+                String endpoint = "fcm:" + token;
+                if (endpoint.equals(EdpNotifier.prefs(app).getString(ENDPOINT, ""))) {
+                    runSoon(app);
+                } else {
+                    start(app, endpoint);
+                }
+            });
+        } catch (Exception ignored) {
+            // Firebase indisponible : rien
+        }
+    }
+
+    /** Appele par la page (EdpDevice.setPushEndpoint). Endpoint vide : notifications desactivees. */
     static void configure(Context context, String endpoint) {
-        SharedPreferences prefs = EdpNotifier.prefs(context);
-        WorkManager work = WorkManager.getInstance(context);
         if (endpoint == null || endpoint.isEmpty()) {
-            prefs.edit().remove(ENDPOINT).apply();
-            work.cancelUniqueWork(PERIODIC);
-            work.cancelUniqueWork(NEXT);
-            work.cancelUniqueWork(NOW);
+            EdpNotifier.prefs(context).edit().putBoolean(DISABLED, true).remove(CONFIRMED).apply();
+            stop(context);
             return;
         }
+        EdpNotifier.prefs(context).edit().putBoolean(DISABLED, false).apply();
+        start(context, endpoint);
+    }
+
+    private static void stop(Context context) {
+        WorkManager work = WorkManager.getInstance(context);
+        work.cancelUniqueWork(PERIODIC);
+        work.cancelUniqueWork(NEXT);
+        work.cancelUniqueWork(NOW);
+    }
+
+    private static void start(Context context, String endpoint) {
+        SharedPreferences prefs = EdpNotifier.prefs(context);
+        WorkManager work = WorkManager.getInstance(context);
         SharedPreferences.Editor editor = prefs.edit().putString(ENDPOINT, endpoint);
         // Premiere fois : on ne remonte pas les anciennes notifications.
         if (!prefs.contains(SINCE)) editor.putLong(SINCE, System.currentTimeMillis());
@@ -118,11 +155,14 @@ public class CatchUpWorker extends Worker {
             }
             int status = connection.getResponseCode();
             if (status == 404) {
-                // Plus abonne (notifications desactivees) : on arrete.
-                configure(context, "");
+                // Le serveur ne connait pas cet appareil : on arrete (l'appli
+                // reessaiera a son prochain lancement).
+                prefs.edit().remove(CONFIRMED).apply();
+                stop(context);
                 return Result.success();
             }
             if (status != 200) return Result.retry();
+            prefs.edit().putString(CONFIRMED, endpoint).apply();
             JSONObject response = new JSONObject(read(connection.getInputStream()));
             JSONArray events = response.optJSONArray("events");
             long newest = since;
