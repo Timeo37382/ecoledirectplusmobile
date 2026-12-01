@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { shouldShowLoginDisclaimer } from "../../Login/LoginDisclaimer";
+import { markInstallAccepted, markInstallSettled } from "../../../utils/launchFlow";
+import { isOldAddress } from "./MovedPopUp";
 
 import "./InstallAppPopUp.css";
 
@@ -124,13 +125,12 @@ export default function InstallAppPopUp({ blocked = false }) {
     const [installEvent, setInstallEvent] = useState(() => window.__edpInstallPrompt ?? null);
     const [isVisible, setIsVisible] = useState(false);
     const [isClosing, setIsClosing] = useState(false);
-    // Sur la page de connexion, l'avertissement du premier lancement passe d'abord.
-    const [disclaimerPending, setDisclaimerPending] = useState(shouldShowLoginDisclaimer);
-
+    // Chrome annonce un peu apres le chargement s'il peut installer : on lui
+    // laisse ce temps avant de conclure "rien a proposer".
+    const [waitedForPrompt, setWaitedForPrompt] = useState(false);
     useEffect(() => {
-        const onDisclaimerClosed = () => setDisclaimerPending(false);
-        window.addEventListener("edp-login-disclaimer-closed", onDisclaimerClosed);
-        return () => window.removeEventListener("edp-login-disclaimer-closed", onDisclaimerClosed);
+        const timer = setTimeout(() => setWaitedForPrompt(true), 2500);
+        return () => clearTimeout(timer);
     }, []);
 
     useEffect(() => {
@@ -144,7 +144,6 @@ export default function InstallAppPopUp({ blocked = false }) {
         };
     }, []);
 
-    const waitingForDisclaimer = disclaimerPending && window.location.pathname === "/login";
     const isDesktop = platform.startsWith("desktop");
     const isAndroid = platform === "android" || platform === "android-chromium";
     // "Juste un raccourci" : l'ancienne proposition (raccourci du site).
@@ -158,14 +157,19 @@ export default function InstallAppPopUp({ blocked = false }) {
             && (!NEEDS_PROMPT.includes(platform) || Boolean(installEvent) || Boolean(FORCED_PLATFORM))
             && !isAlreadyInstalled()
             && !isSnoozed();
-    const shouldShow = canShow && !blocked && !waitingForDisclaimer;
-
-    // Le guide des notifications attend que cette pop-up soit fermee (sinon
-    // les deux s'empilent au lancement).
+    // Ancienne adresse : c'est la fenetre "EDP Mobile demenage" qui parle.
+    const willShow = canShow && !isOldAddress();
+    const shouldShow = willShow && !blocked;
+    // Premiere pop-up du site : "Avant de commencer" (et le guide des
+    // notifications) attendent qu'elle soit reglee.
     useEffect(() => {
-        window.__edpInstallPopUpActive = canShow;
-        if (!canShow) window.dispatchEvent(new Event("edp-install-popup-closed"));
-    }, [canShow]);
+        window.__edpInstallPopUpActive = willShow;
+        const undecided = NEEDS_PROMPT.includes(platform) && !installEvent && !waitedForPrompt && !isAlreadyInstalled() && !isNativeApk();
+        if (!willShow && !undecided) {
+            markInstallSettled();
+            window.dispatchEvent(new Event("edp-install-popup-closed"));
+        }
+    }, [willShow, waitedForPrompt]);
 
     useEffect(() => {
         if (!shouldShow) return undefined;
@@ -182,6 +186,7 @@ export default function InstallAppPopUp({ blocked = false }) {
             setIsVisible(false);
             setIsClosing(false);
             window.__edpInstallPopUpActive = false;
+            markInstallSettled();
             window.dispatchEvent(new Event("edp-install-popup-closed"));
         }, 300);
     }
@@ -192,7 +197,8 @@ export default function InstallAppPopUp({ blocked = false }) {
         const choice = await installEvent.userChoice.catch(() => null);
         window.__edpInstallPrompt = null;
         setInstallEvent(null);
-        // Accepte : plus jamais. Refuse : comme "Plus tard".
+        // Accepte : plus jamais (et plus d'autre pop-up). Refuse : comme "Plus tard".
+        if (choice?.outcome === "accepted") markInstallAccepted();
         close(true, choice?.outcome === "accepted");
     }
 
@@ -237,7 +243,7 @@ export default function InstallAppPopUp({ blocked = false }) {
                             </div>
                         </div>
 
-                        <a className="install-popup-primary install-popup-download" href={APK_URL} onClick={() => setApkDownloaded(true)}>
+                        <a className="install-popup-primary install-popup-download" href={APK_URL} onClick={() => { setApkDownloaded(true); markInstallAccepted(); }}>
                             {apkDownloaded ? "Télécharger à nouveau" : "Télécharger l'appli Android"}
                         </a>
 

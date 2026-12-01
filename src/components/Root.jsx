@@ -129,14 +129,12 @@ export default function Root({ currentEDPVersion, token, accountsList, fakeLogin
         }
     }, [isNewUser, isNewEDPVersion]);
 
-    // Afficher "Quoi de neuf" pour les utilisateurs existants au 1er lancement de cette version mobile
+    // Fenetres "bienvenue / nouveautes" retirees : on note les versions vues
+    // (les anciens reglages et reinitialisations restent appliques).
     useEffect(() => {
-        if (localStorage.getItem("EDPMobileWhatsNew") !== WHATS_NEW_VERSION) {
-            // Délai pour ne pas superposer avec les autres pop-ups au chargement
-            const timer = setTimeout(() => setShowWhatsNew(true), 800);
-            return () => clearTimeout(timer);
-        }
-    }, []);
+        if (isNewUser || isNewEDPVersion) localStorage.setItem("EDPVersion", currentEDPVersion);
+        localStorage.setItem("EDPMobileWhatsNew", WHATS_NEW_VERSION);
+    }, [isNewUser, isNewEDPVersion]);
 
 
     // re-login
@@ -480,16 +478,15 @@ export default function Root({ currentEDPVersion, token, accountsList, fakeLogin
                 {isAdmin && <input type="button" onClick={() => { setIsAdmin(false) }} value="HIDE CONTROLS" />}
                 {(!isAdmin && (!process.env.NODE_ENV || process.env.NODE_ENV === "development")) && <input type="button" onClick={() => { setIsAdmin(true) }} value="-->" style={(!isAdmin ? { opacity: 0.2 } : {})} />}
             </div>
-            {popUp === "newUser" && <WelcomePopUp currentEDPVersion={currentEDPVersion} onClose={() => { setIsNewUser(false); localStorage.setItem("EDPVersion", currentEDPVersion); }} />}
-            {popUp === "newEDPVersion" && <PatchNotes currentEDPVersion={currentEDPVersion} onClose={() => { setIsNewEDPVersion(false); localStorage.setItem("EDPVersion", currentEDPVersion); }} />}
-            {showWhatsNew && popUp === false && <WhatsNew onClose={() => { setShowWhatsNew(false); localStorage.setItem("EDPMobileWhatsNew", WHATS_NEW_VERSION); }} />}
+            {/* Plus de fenetres "bienvenue / nouveautes" : au lancement, seulement
+                l'installation puis, si refusee, "Avant de commencer". */}
             {proxyError && <ProxyErrorNotification />}
             {/* Telephone et ordinateur, sur toutes les pages : proposer
                 d'installer l'app. Attend que les autres pop-ups soient fermees. */}
-            <InstallAppPopUp blocked={(popUp !== false && popUp !== undefined && popUp !== null) || showWhatsNew || isOldAddress()} />
+            <InstallAppPopUp blocked={isOldAddress()} />
             <MovedPopUp />
             {/* Appli Android : nouvelle version de l'APK disponible. */}
-            {window.Capacitor?.isNativePlatform?.() && <AppUpdatePrompt blocked={(popUp !== false && popUp !== undefined && popUp !== null) || showWhatsNew} />}
+            {window.Capacitor?.isNativePlatform?.() && <AppUpdatePrompt />}
             <Outlet />
             {requireA2F && <A2FLogin fetchA2F={fetchA2F} onClose={() => setRequireA2F(false)} />}
         </>

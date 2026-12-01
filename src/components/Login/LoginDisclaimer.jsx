@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+import { installAccepted, installSettled } from "../../utils/launchFlow";
 
 import PopUp from "../generic/PopUps/PopUp";
 import Button from "../generic/UserInputs/Button";
@@ -10,7 +12,8 @@ import "./LoginDisclaimer.css";
 const DISCLAIMER_KEY = "edp-login-disclaimer-seen-v3";
 
 export function shouldShowLoginDisclaimer() {
-    return !localStorage.getItem(DISCLAIMER_KEY);
+    // Installation acceptee depuis le site : plus de pop-up sur le site.
+    return !localStorage.getItem(DISCLAIMER_KEY) && !installAccepted();
 }
 
 /*
@@ -25,6 +28,24 @@ export function shouldShowLoginDisclaimer() {
  */
 export default function LoginDisclaimer({ onClose }) {
     const [closing, setClosing] = useState(false);
+    // Sur le site, la pop-up d'installation passe d'abord : on attend qu'elle
+    // soit reglee (refusee, ou rien a proposer).
+    const [ready, setReady] = useState(installSettled);
+
+    useEffect(() => {
+        if (ready) return undefined;
+        const onSettled = () => {
+            if (installAccepted()) onClose();
+            else setReady(true);
+        };
+        window.addEventListener("edp-install-popup-closed", onSettled);
+        // Filet : jamais bloque si la pop-up d'installation n'est pas la.
+        const fallback = setTimeout(() => { if (!window.__edpInstallPopUpActive) onSettled(); }, 4000);
+        return () => {
+            window.removeEventListener("edp-install-popup-closed", onSettled);
+            clearTimeout(fallback);
+        };
+    }, [ready]);
 
     const acknowledge = () => {
         localStorage.setItem(DISCLAIMER_KEY, "1");
@@ -32,6 +53,8 @@ export default function LoginDisclaimer({ onClose }) {
         window.dispatchEvent(new Event("edp-login-disclaimer-closed"));
         onClose();
     };
+
+    if (!ready) return null;
 
     return (
         <PopUp className="login-disclaimer" type="info" defaultClosingCross={false} externalClosing={closing} onClose={acknowledge}>
