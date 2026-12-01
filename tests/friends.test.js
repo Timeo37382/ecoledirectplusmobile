@@ -302,8 +302,40 @@ describe("amis : duels", () => {
             await call("request", { headers: { "x-edp-friends": other.session }, body: { code: a.profile.code } });
             await call("respond", { headers: { "x-edp-friends": a.session }, body: { userId: other.profile.userId, accept: true } });
         }
+        // controles a venir : tous ont Maths (J0) et SVT (J3, J5) ; seul A a l'Anglais
+        const tests = [
+            { date: inDays(0), subject: "Maths", subjectCode: "MATHS" },
+            { date: inDays(3), subject: "SVT", subjectCode: "SVT" },
+            { date: inDays(5), subject: "SVT", subjectCode: "SVT" },
+        ];
+        await call("publish", { headers: { "x-edp-friends": a.session }, body: { tests: [...tests, { date: inDays(4), subject: "Anglais", subjectCode: "AGL" }] } });
+        await call("publish", { headers: { "x-edp-friends": b.session }, body: { tests } });
+        await call("publish", { headers: { "x-edp-friends": c.session }, body: { tests: [tests[0], { date: inDays(3), subject: "S.V.T.", subjectCode: "" }] } });
         return { a, b, c };
     }
+
+    test("controles en commun : seulement ceux que tous ont", async () => {
+        const { a, b, c } = await trio();
+        const withB = await call("duel-tests", { headers: { "x-edp-friends": a.session }, body: { friends: [b.profile.userId] } });
+        assert.deepEqual(withB.payload.tests.map((t) => t.subject), ["Maths", "SVT", "SVT"]);
+        const withBoth = await call("duel-tests", { headers: { "x-edp-friends": a.session }, body: { friends: [b.profile.userId, c.profile.userId] } });
+        assert.deepEqual(withBoth.payload.tests.map((t) => `${t.subject}@${t.date}`), [`Maths@${inDays(0)}`, `SVT@${inDays(3)}`]);
+        // le controle d'anglais (seul A l'a) : duel refuse
+        const refused = await call("duel-create", { headers: { "x-edp-friends": a.session }, body: { subject: "Anglais", subjectCode: "AGL", date: inDays(4), estimate: 12, friends: [b.profile.userId] } });
+        assert.equal(refused.statusCode, 400);
+        assert.match(refused.payload.message, /n'a pas ce contrôle/);
+        // un ami qui n'a encore rien envoye
+        OWNERS["1004"] = "token-d";
+        const d = await register("1004", "Zoé R.");
+        await call("request", { headers: { "x-edp-friends": d.session }, body: { code: a.profile.code } });
+        await call("respond", { headers: { "x-edp-friends": a.session }, body: { userId: d.profile.userId, accept: true } });
+        const unknown = await call("duel-tests", { headers: { "x-edp-friends": a.session }, body: { friends: [d.profile.userId] } });
+        assert.deepEqual(unknown.payload.unknown, ["Zoé R."]);
+        assert.equal(unknown.payload.tests.length, 0);
+        // les controles ne sont jamais montres aux amis
+        const seen = await call("friend", { method: "GET", headers: { "x-edp-friends": b.session }, query: { userId: a.profile.userId } });
+        assert.equal(seen.payload.tests, undefined);
+    });
 
     test("points : le plus proche gagne, bonus a la meilleure note, egalites partagees", () => {
         const result = scoreDuel({

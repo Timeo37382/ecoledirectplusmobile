@@ -117,8 +117,31 @@ function canShare(account) {
  * ({ startDate, endDate }). Les cours en commun ne se voient que si les
  * deux amis partagent leur emploi du temps.
  */
+/** Controles a venir rattaches aux cours (pour les duels). */
+export function testsFromCourses(courses) {
+    const seen = new Set();
+    const tests = [];
+    for (const course of courses ?? []) {
+        const date = String(course?.start_date ?? "").slice(0, 10);
+        for (const homework of course?.homeworkSummary ?? []) {
+            if (!apiBoolean(homework?.interrogation)) continue;
+            const subject = String(homework.matiere || course.matiere || "").trim();
+            const key = `${date}|${subject}`;
+            if (!date || !subject || seen.has(key)) continue;
+            seen.add(key);
+            tests.push({ date, subject, subjectCode: String(homework.codeMatiere || course.codeMatiere || "") });
+        }
+    }
+    return tests;
+}
+
+export async function publishPart(account, session, part, data, force = false) {
+    if (!canShare(account)) return;
+    await publish(account, session, part, data, force);
+}
+
 export async function shareTimetableWithFriends(account, session, fetchTimetable, { force = false } = {}) {
-    if (!canShare(account) || knownShare(account.id)?.timetable === false) return;
+    if (!canShare(account)) return;
     const last = readLast(account.id, "timetable-fetch");
     if (!force && last && Date.now() - last.at < TIMETABLE_EVERY_MS) return;
     localStorage.setItem(lastKey(account.id, "timetable-fetch"), JSON.stringify({ at: Date.now() }));
@@ -130,7 +153,11 @@ export async function shareTimetableWithFriends(account, session, fetchTimetable
     const courses = await fetchTimetable({ startDate: start, endDate: end });
     const today = isoDate(start);
     const upcoming = (courses ?? []).filter((course) => String(course?.start_date ?? "").slice(0, 10) >= today);
-    await publish(account, session, "timetable", timetableForFriends(upcoming), force);
+    if (knownShare(account.id)?.timetable !== false) {
+        await publish(account, session, "timetable", timetableForFriends(upcoming), force);
+    }
+    // Controles a venir : jamais montres aux amis, servent aux duels.
+    await publish(account, session, "tests", testsFromCourses(upcoming), force);
 }
 
 export async function shareGradesWithFriends(account, session, sortedGrades, activePeriod, { force = false } = {}) {

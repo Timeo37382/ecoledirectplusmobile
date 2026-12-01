@@ -1,4 +1,5 @@
 import { friendsClient, hasFriendsSession } from "./friends";
+import { publishPart } from "./friendsShare";
 
 /**
  * Duels de pronostics (serveur : api/friends.js). Chacun estime sa note d'un
@@ -51,6 +52,12 @@ export function upcomingTests(sortedHomeworks) {
         }
     }
     return tests.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Mes controles a venir (cahier de texte) : envoyes pour trouver ceux en commun. */
+export async function shareUpcomingTests(account, session, sortedHomeworks) {
+    const tests = upcomingTests(sortedHomeworks);
+    await publishPart(account, session, "tests", tests);
 }
 
 /** Envoie mes notes des duels en attente (au plus toutes les 20 min). */

@@ -25,7 +25,7 @@ import { initNativePush, isServerPushActiveFor, kickServerCheckIfStale } from ".
 import { syncNativeNotificationPermission } from "./utils/notifications";
 import { rememberDefaultSubjectColors } from "./utils/subjectColors";
 import { clearOfflineCache } from "./utils/offlineCache";
-import { reportDuelGrades } from "./utils/duels";
+import { reportDuelGrades, shareUpcomingTests } from "./utils/duels";
 import { registerFriendsDevice, shareGradesWithFriends, shareTimetableWithFriends } from "./utils/friendsShare";
 import { apiRoot, bodyContentType, isProxyTransport, setTransport, TRANSPORT, SESSION_IDENTITY, SESSION_IDENTITY_HEADER, MOBILE_API_VERSION, setSessionIdentity } from "./utils/api";
 import EdpuLogo from "./components/graphics/EdpuLogo";
@@ -3609,6 +3609,14 @@ export default function App({ edpFetch }) {
         if (!isLoggedIn || !account || !rawNotesForDuels) return;
         reportDuelGrades(account, friendsShareRefs.current.session, rawNotesForDuels).catch(() => {});
     }, [isLoggedIn, activeAccount, rawNotesForDuels]);
+
+    // Duels : mes controles a venir (pour trouver ceux en commun avec mes amis).
+    const sortedHomeworksForDuels = userData?.[activeAccount]?.sortedHomeworks;
+    useEffect(() => {
+        const account = accountsListState[activeAccount];
+        if (!isLoggedIn || !account || !sortedHomeworksForDuels) return;
+        shareUpcomingTests(account, friendsShareRefs.current.session, sortedHomeworksForDuels).catch(() => {});
+    }, [isLoggedIn, activeAccount, sortedHomeworksForDuels]);
 
     // Moyennes : des qu'elles sont chargees (aucune requete EcoleDirecte en plus).
     const sortedGradesForFriends = userData?.[activeAccount]?.sortedGrades;

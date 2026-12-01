@@ -25,6 +25,7 @@
  *        Amis (demande recue, demande acceptee) ; il doit deja etre abonne aux
  *        notifications EDP pour ce meme compte
  * Duels de pronostics (points virtuels, jamais d'argent) :
+ *   POST ?action=duel-tests   { friends, mine? } controles a venir que TOUS ont (cahier de texte)
  *   POST ?action=duel-create  { subject, subjectCode, date, estimate, friends: [1 a 5 amis] }
  *   GET  ?action=duels                       mes duels (invitations, en cours, termines)
  *   POST ?action=duel-respond { id, accept, estimate }
@@ -193,6 +194,17 @@ export function sanitizeSnapshot(body) {
             result.grades = { periods: cleaned, current: Math.min(Math.max(current, 0), Math.max(cleaned.length - 1, 0)) };
         }
     }
+    // Controles a venir (date + matiere) : jamais montres aux amis, servent
+    // seulement a trouver les controles en commun pour les duels.
+    if (Array.isArray(body?.tests)) {
+        result.tests = body.tests.slice(0, 80).flatMap((test) => {
+            const date = String(test?.date ?? "");
+            const subject = cleanText(test?.subject, 60);
+            const subjectCode = String(test?.subjectCode ?? "").slice(0, 20);
+            if (!DATE_PATTERN.test(date) || !subject || !/^[A-Za-z0-9_-]*$/.test(subjectCode)) return [];
+            return [{ date, subject, subjectCode }];
+        });
+    }
     return result;
 }
 
@@ -207,7 +219,7 @@ async function readSnapshot(config, id) {
 
 async function writeSnapshot(config, id, snapshot) {
     delete snapshot.homework; // ancienne partie, plus partagee
-    if (SHARE_PARTS.some((part) => snapshot[part])) {
+    if (SHARE_PARTS.some((part) => snapshot[part]) || snapshot.tests) {
         await redisCommand(config, ["SET", keys.snapshot(id), JSON.stringify(snapshot), "EX", String(SNAPSHOT_TTL_S)]);
     } else {
         await redisCommand(config, ["DEL", keys.snapshot(id)]);
@@ -364,6 +376,43 @@ async function duelView(config, duel, me) {
         result: duel.result ? { closest: duel.result.closest, best: duel.result.best, at: duel.result.at } : null,
         players,
     };
+}
+
+/** Meme controle : meme jour et meme matiere (code, sinon nom sans accents). */
+function sameTest(a, b) {
+    if (a.date !== b.date) return false;
+    if (a.subjectCode && b.subjectCode && a.subjectCode.toUpperCase() === b.subjectCode.toUpperCase()) return true;
+    return subjectKey(a.subject) === subjectKey(b.subject);
+}
+
+/**
+ * Controles a venir que tous les amis donnes ont aussi. mine : ma liste
+ * (envoyee par l'appli), sinon celle gardee sur le serveur.
+ * { tests, unknown: [noms des amis dont on ne connait pas encore les controles] }
+ */
+async function commonTests(config, myId, friendIds, mine) {
+    const ownSnapshot = await readSnapshot(config, myId);
+    const own = (Array.isArray(mine) ? mine : ownSnapshot.tests?.data ?? [])
+        .filter((test) => daysFromToday(test.date) >= 0 && daysFromToday(test.date) <= 60);
+    let tests = own;
+    const unknown = [];
+    for (const id of friendIds) {
+        const [snapshot, user] = await Promise.all([readSnapshot(config, id), readUser(config, id)]);
+        if (!snapshot.tests) {
+            unknown.push(user?.name ?? "?");
+            tests = [];
+            continue;
+        }
+        tests = tests.filter((test) => snapshot.tests.data.some((other) => sameTest(test, other)));
+    }
+    const seen = new Set();
+    tests = tests.filter((test) => {
+        const key = `${test.date}|${subjectKey(test.subject)}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    }).sort((a, b) => a.date.localeCompare(b.date));
+    return { tests, unknown };
 }
 
 async function readBody(req) {
@@ -673,6 +722,7 @@ export default async function handler(req, res) {
                     snapshot[part] = { data: incoming[part], at: Date.now() };
                 }
             }
+            if (incoming.tests !== undefined) snapshot.tests = { data: incoming.tests, at: Date.now() };
             await writeSnapshot(config, me.id, snapshot);
             return res.status(200).json({ code: 200, share });
         }
@@ -694,6 +744,17 @@ export default async function handler(req, res) {
             return res.status(200).json({ code: 200 });
         }
 
+        if (action === "duel-tests") {
+            const friendIds = [...new Set(Array.isArray(body?.friends) ? body.friends.map(String) : [])].slice(0, MAX_DUEL_FRIENDS);
+            for (const other of friendIds) {
+                if (!(await redisCommand(config, ["SISMEMBER", keys.friends(me.id), other]))) {
+                    return res.status(400).json({ code: 400, message: "Tu ne peux défier que tes amis." });
+                }
+            }
+            const mine = Array.isArray(body?.mine) ? sanitizeSnapshot({ tests: body.mine }).tests : null;
+            return res.status(200).json({ code: 200, ...(await commonTests(config, me.id, friendIds, mine)) });
+        }
+
         if (action === "duel-create") {
             const subject = cleanText(body?.subject, 60);
             const subjectCode = String(body?.subjectCode ?? "").slice(0, 20);
@@ -712,6 +773,12 @@ export default async function handler(req, res) {
                 if (!(await redisCommand(config, ["SISMEMBER", keys.friends(me.id), other]))) {
                     return res.status(400).json({ code: 400, message: "Tu ne peux défier que tes amis." });
                 }
+            }
+            // Chaque invite doit avoir ce controle dans son cahier de texte.
+            for (const other of invited) {
+                const [snapshot, user] = await Promise.all([readSnapshot(config, other), readUser(config, other)]);
+                const has = (snapshot.tests?.data ?? []).some((test) => sameTest(test, { date, subject, subjectCode }));
+                if (!has) return res.status(400).json({ code: 400, message: `${user?.name ?? "Un ami"} n'a pas ce contrôle.` });
             }
             if (Number(await redisCommand(config, ["SCARD", keys.duels(me.id)])) >= MAX_OPEN_DUELS * 4) {
                 return res.status(409).json({ code: 409, message: "Trop de duels. Attends que les précédents se terminent." });

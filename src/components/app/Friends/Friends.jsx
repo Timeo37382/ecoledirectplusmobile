@@ -414,6 +414,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
 
             {duelTarget !== undefined && data && (
                 <DuelCreator
+                    client={client}
                     friends={data.friends}
                     initialFriend={duelTarget}
                     sortedHomeworks={sortedHomeworks}

@@ -48,20 +48,34 @@ export function EstimatePicker({ value, onChange }) {
 
 /* ---------- Lancer un duel ---------- */
 
-export function DuelCreator({ friends, initialFriend, sortedHomeworks, fetchHomeworks, busy, onCreate, onClose }) {
-    const tests = useMemo(() => upcomingTests(sortedHomeworks), [sortedHomeworks]);
+export function DuelCreator({ client, friends, initialFriend, sortedHomeworks, fetchHomeworks, busy, onCreate, onClose }) {
+    const [chosen, setChosen] = useState(() => new Set(initialFriend ? [initialFriend.userId] : []));
+    const [common, setCommon] = useState({ loading: false, tests: [], unknown: [] });
     const [test, setTest] = useState(null);
     const [estimate, setEstimate] = useState(12);
-    const [chosen, setChosen] = useState(() => new Set(initialFriend ? [initialFriend.userId] : []));
     const [closing, setClosing] = useState(false);
-    const [gaveUp, setGaveUp] = useState(false);
+    const myTests = useMemo(() => (sortedHomeworks ? upcomingTests(sortedHomeworks) : null), [sortedHomeworks]);
 
     useEffect(() => {
-        // Contrôles à venir pas encore charges (accueil pas ouvert) : on les demande.
+        // Mes controles a venir pas encore charges (accueil pas ouvert) : on les demande.
         if (!sortedHomeworks) fetchHomeworks?.();
-        const timer = setTimeout(() => setGaveUp(true), 8000);
-        return () => clearTimeout(timer);
     }, []);
+
+    // Controles que TOUS les amis choisis ont aussi dans leur cahier de texte.
+    const chosenKey = [...chosen].sort().join(",");
+    useEffect(() => {
+        setTest(null);
+        if (chosen.size === 0) {
+            setCommon({ loading: false, tests: [], unknown: [] });
+            return undefined;
+        }
+        let cancelled = false;
+        setCommon((value) => ({ ...value, loading: true }));
+        client.duelTests([...chosen], myTests ?? undefined)
+            .then((result) => { if (!cancelled) setCommon({ loading: false, tests: result.tests ?? [], unknown: result.unknown ?? [] }); })
+            .catch(() => { if (!cancelled) setCommon({ loading: false, tests: [], unknown: [] }); });
+        return () => { cancelled = true; };
+    }, [chosenKey, myTests]);
 
     const close = () => {
         setClosing(true);
@@ -75,6 +89,12 @@ export function DuelCreator({ friends, initialFriend, sortedHomeworks, fetchHome
     });
     const ready = test && chosen.size >= 1 && !busy;
 
+    let testsMessage = "";
+    if (chosen.size === 0) testsMessage = "Choisis d'abord qui tu défies.";
+    else if (common.loading) testsMessage = "Recherche des contrôles en commun…";
+    else if (common.unknown.length > 0) testsMessage = `${common.unknown.join(", ")} doit d'abord ouvrir EDP Mobile (dernière version) pour que ses contrôles soient connus.`;
+    else if (common.tests.length === 0) testsMessage = chosen.size > 1 ? "Aucun contrôle à venir que vous avez tous." : "Aucun contrôle à venir en commun.";
+
     return (
         <div className={`fr-sheet-backdrop${closing ? " closing" : ""}`} onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
             <section className={`fr-sheet duel-creator${closing ? " closing" : ""}`} role="dialog" aria-modal="true" aria-labelledby="duel-creator-title">
@@ -85,29 +105,7 @@ export function DuelCreator({ friends, initialFriend, sortedHomeworks, fetchHome
                     <button type="button" className="fr-sheet-close" onClick={close} aria-label="Fermer">✕</button>
                 </header>
                 <div className="fr-sheet-content">
-                    <h3 className="duel-step">1. Le contrôle</h3>
-                    {tests.length === 0
-                        ? <p className="fr-empty">{sortedHomeworks || gaveUp ? "Aucun contrôle à venir dans ton cahier de texte." : "Chargement des contrôles…"}</p>
-                        : (
-                            <ul className="duel-tests">
-                                {tests.map((item) => {
-                                    const active = test?.date === item.date && test?.subjectCode === item.subjectCode;
-                                    return (
-                                        <li key={`${item.date}-${item.subjectCode}`}>
-                                            <button type="button" className={`duel-test${active ? " active" : ""}`} onClick={() => setTest(item)}>
-                                                <span className="duel-test-subject">{item.subject}</span>
-                                                <span className="duel-test-date">{dateLabel(item.date)}</span>
-                                            </button>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        )}
-
-                    <h3 className="duel-step">2. Ta note estimée</h3>
-                    <EstimatePicker value={estimate} onChange={setEstimate} />
-
-                    <h3 className="duel-step">3. Qui tu défies <small>({chosen.size}/5)</small></h3>
+                    <h3 className="duel-step">1. Qui tu défies <small>({chosen.size}/5)</small></h3>
                     <div className="duel-friends">
                         {friends.map((friend) => (
                             <button
@@ -122,6 +120,28 @@ export function DuelCreator({ friends, initialFriend, sortedHomeworks, fetchHome
                             </button>
                         ))}
                     </div>
+
+                    <h3 className="duel-step">2. Le contrôle <small>(que vous avez tous)</small></h3>
+                    {testsMessage
+                        ? <p className="fr-empty">{testsMessage}</p>
+                        : (
+                            <ul className="duel-tests">
+                                {common.tests.map((item) => {
+                                    const active = test?.date === item.date && test?.subject === item.subject;
+                                    return (
+                                        <li key={`${item.date}-${item.subject}`}>
+                                            <button type="button" className={`duel-test${active ? " active" : ""}`} onClick={() => setTest(item)}>
+                                                <span className="duel-test-subject">{item.subject}</span>
+                                                <span className="duel-test-date">{dateLabel(item.date)}</span>
+                                            </button>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
+
+                    <h3 className="duel-step">3. Ta note estimée</h3>
+                    <EstimatePicker value={estimate} onChange={setEstimate} />
 
                     <p className="fr-hint duel-rules">Chacun estime <strong>sa</strong> note. Quand les notes sont publiées : le pronostic le plus juste gagne <strong>10 points</strong>, la meilleure note <strong>5 points</strong> bonus.</p>
                     <button

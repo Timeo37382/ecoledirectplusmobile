@@ -100,6 +100,7 @@ export function friendsClient(account, session) {
         device: (endpoint) => authed("device", { body: { endpoint } }),
         duels: () => authed("duels", { method: "GET" }),
         duelCreate: (duel) => authed("duel-create", { body: duel }),
+        duelTests: (friends, mine) => authed("duel-tests", { body: { friends, ...(mine ? { mine } : {}) } }),
         duelRespond: (id, accept, estimate) => authed("duel-respond", { body: { id, accept, estimate } }),
         duelReport: (id, grade) => authed("duel-report", { body: { id, grade } }),
         duelCancel: (id) => authed("duel-cancel", { body: { id } }),
