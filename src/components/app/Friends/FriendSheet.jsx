@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { differenceInCalendarDays, format, formatDistanceToNowStrict, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 
-import { initials } from "../../../utils/friends";
+import { Avatar } from "./Avatar";
 
 /**
  * Fiche d'un ami : ce qu'il partage (emploi du temps, nos cours en commun
@@ -255,7 +255,7 @@ export default function FriendSheet({ friend, client, busy, onRemove, onClose })
             >
                 <span className="fr-sheet-handle" aria-hidden="true" />
                 <header className="fr-sheet-header">
-                    <span className="fr-avatar" aria-hidden="true">{initials(friend.name)}</span>
+                    <Avatar name={friend.name} />
                     <h2 id="fr-sheet-title">{friend.name}</h2>
                     <button type="button" className="fr-sheet-close" onClick={close} aria-label="Fermer">✕</button>
                 </header>

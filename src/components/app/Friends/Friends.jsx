@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import qrcode from "qrcode-generator";
 
-import { formatFriendCode, friendsClient, initials, inviteLink } from "../../../utils/friends";
+import { formatFriendCode, friendsClient, inviteLink } from "../../../utils/friends";
 import { EdpDevice, isNativeApp } from "../../../utils/native";
 import { shareText } from "../../../utils/share";
 import Switch from "../../generic/UserInputs/Switch";
+import { Avatar } from "./Avatar";
 import FriendSheet from "./FriendSheet";
 import QrScanner from "./QrScanner";
 
@@ -47,8 +48,9 @@ function ScanIcon() {
     );
 }
 
-function Avatar({ name }) {
-    return <span className="fr-avatar" aria-hidden="true">{initials(name)}</span>;
+/** Code complet (8 caracteres) ou lien d'invitation colle. */
+function isCompleteCode(value) {
+    return /ami=/.test(value) || value.replace(/[^A-Z0-9]/gi, "").length === 8;
 }
 
 export default function Friends({ account, token, token2fa, setToken, isLoggedIn }) {
@@ -69,6 +71,8 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
     const [showQr, setShowQr] = useState(false);
     const [openFriend, setOpenFriend] = useState(null);
     const [scanning, setScanning] = useState(false);
+    const [confirmNewCode, setConfirmNewCode] = useState(false);
+    const [reload, setReload] = useState(0);
     const inviteHandled = useRef(false);
     const dataRef = useRef(null);
     const busyRef = useRef("");
@@ -100,11 +104,19 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
 
     useEffect(() => {
         if (!client || !isLoggedIn) return;
+        setError("");
         client.me().then((result) => {
             setData(result);
             announceShare(result);
         }).catch((failure) => setError(failure.message));
-    }, [client, isLoggedIn]);
+    }, [client, isLoggedIn, reload]);
+
+    // Les messages s'effacent tout seuls.
+    useEffect(() => {
+        if (!message) return undefined;
+        const timer = setTimeout(() => setMessage(null), message.ok ? 3500 : 6000);
+        return () => clearTimeout(timer);
+    }, [message]);
 
     // Demandes a jour sans recharger : toutes les 15 s quand la page est
     // visible, au retour dans l'appli et a chaque notification Amis.
@@ -176,7 +188,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
 
     const sendRequest = (event) => {
         event.preventDefault();
-        if (!codeInput.trim()) return;
+        if (!isCompleteCode(codeInput)) return;
         run("request", () => client.request(codeInput), (result) => (
             result.status === "friends" ? "Vous êtes maintenant amis 🎉"
                 : result.status === "already-friends" ? "Vous êtes déjà amis."
@@ -227,10 +239,14 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
             <div id="friends-box">
                 <h1>Amis</h1>
 
-                {error && !data && <p className="fr-empty">{error}</p>}
+                {error && !data && (
+                    <div className="fr-error-box">
+                        <p className="fr-empty">{error}</p>
+                        <button type="button" className="fr-button primary" onClick={() => setReload((value) => value + 1)}>Réessayer</button>
+                    </div>
+                )}
                 {!data && !error && <section className="fr-card skeleton" />}
 
-                {message && <p className={`fr-message ${message.ok ? "ok" : "error"}`} role="status">{message.text}</p>}
 
                 {profile && (
                     <>
@@ -295,14 +311,14 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                                     className="fr-input"
                                     value={codeInput}
                                     onChange={(event) => setCodeInput(formatCodeInput(event.target.value))}
-                                    placeholder="Code ami (ABCD-2345)"
+                                    placeholder="ABCD-2345"
                                     aria-label="Code ami"
                                     autoCapitalize="characters"
                                     autoComplete="off"
                                     spellCheck={false}
                                     maxLength={120}
                                 />
-                                <button type="submit" className="fr-button primary" disabled={busy !== "" || !codeInput.trim()}>{busy === "request" ? "…" : "Ajouter"}</button>
+                                <button type="submit" className="fr-button primary" disabled={busy !== "" || !isCompleteCode(codeInput)}>{busy === "request" ? "…" : "Ajouter"}</button>
                             </form>
                         </section>
 
@@ -317,8 +333,24 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                             <div className="fr-actions">
                                 <button type="button" className="fr-button primary" onClick={share}>Partager</button>
                                 <button type="button" className="fr-button" onClick={() => setShowQr((value) => !value)}>{showQr ? "Masquer le QR" : "QR code"}</button>
-                                <button type="button" className="fr-button" disabled={busy !== ""} onClick={() => run("code", () => client.newCode(), "Nouveau code créé.")}>Nouveau code</button>
+                                <button type="button" className="fr-button" disabled={busy !== ""} onClick={() => setConfirmNewCode(true)}>Nouveau code</button>
                             </div>
+                            {confirmNewCode && (
+                                <div className="fr-confirm">
+                                    <p className="fr-hint">L'ancien code et son QR ne marcheront plus. Tes amis actuels restent tes amis.</p>
+                                    <div className="fr-actions">
+                                        <button type="button" className="fr-button" onClick={() => setConfirmNewCode(false)}>Annuler</button>
+                                        <button
+                                            type="button"
+                                            className="fr-button primary"
+                                            disabled={busy !== ""}
+                                            onClick={() => run("code", () => client.newCode(), "Nouveau code créé.").then(() => setConfirmNewCode(false))}
+                                        >
+                                            Changer de code
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
                         </section>
 
                         {/* Partage */}
@@ -332,6 +364,12 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                     </>
                 )}
             </div>
+
+            {message && (
+                <p key={message.text} className={`fr-toast ${message.ok ? "ok" : "error"}`} role="status" onClick={() => setMessage(null)}>
+                    {message.text}
+                </p>
+            )}
 
             {scanning && (
                 <QrScanner
