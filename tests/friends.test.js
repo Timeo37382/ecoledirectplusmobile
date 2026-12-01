@@ -10,7 +10,7 @@
 import { afterEach, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-import friendsHandler, { cleanScore, normalizeCode, sanitizeSnapshot, scoreDuel, subjectKey, validDisplayName } from "../api/friends.js";
+import friendsHandler, { cleanScore, normalizeCode, sanitizeSnapshot, scoreDuel, subjectKey, syncFriendFromRaw, testsFromHomeworks, validDisplayName } from "../api/friends.js";
 
 const REDIS_URL = "https://fake-redis.test";
 const realFetch = globalThis.fetch;
@@ -390,6 +390,31 @@ describe("amis : duels", () => {
         assert.equal(tooMany.statusCode, 400);
         const past = await call("duel-create", { headers: { "x-edp-friends": a.session }, body: { subject: "SVT", subjectCode: "SVT", date: inDays(-2), estimate: 10, friends: [b.profile.userId] } });
         assert.equal(past.statusCode, 400);
+    });
+
+    test("automatique (serveur des notifications) : controles et notes sans ouvrir l'appli", async () => {
+        const { a, b } = await trio();
+        // duel sur un controle passe (aujourd'hui), notes arrivees sur EcoleDirecte
+        const created = await call("duel-create", { headers: { "x-edp-friends": a.session }, body: { subject: "Maths", subjectCode: "MATHS", date: inDays(0), estimate: 14, friends: [b.profile.userId] } });
+        const id = created.payload.duel.id;
+        await call("duel-respond", { headers: { "x-edp-friends": b.session }, body: { id, accept: true, estimate: 11 } });
+        // cahier de texte brut d'EcoleDirecte : un controle de physique dans 2 jours
+        const homeworks = { [inDays(2)]: [{ matiere: "PHYSIQUE-CHIMIE", codeMatiere: "PHYCH", interrogation: true }, { matiere: "FRANCAIS", codeMatiere: "FRANC", interrogation: false }] };
+        assert.deepEqual(testsFromHomeworks(homeworks), [{ date: inDays(2), subject: "PHYSIQUE-CHIMIE", subjectCode: "PHYCH" }]);
+        await syncFriendFromRaw("1001", { homeworks });
+        await syncFriendFromRaw("1002", { homeworks });
+        const common = await call("duel-tests", { headers: { "x-edp-friends": a.session }, body: { friends: [b.profile.userId] } });
+        assert.deepEqual(common.payload.tests.map((t) => t.subject), ["PHYSIQUE-CHIMIE"]);
+
+        await syncFriendFromRaw("1001", { grades: [{ codeMatiere: "MATHS", libelleMatiere: "MATHEMATIQUES", date: inDays(0), valeur: "7,5", noteSur: "10" }] });
+        await syncFriendFromRaw("1002", { grades: [{ codeMatiere: "MATHS", libelleMatiere: "MATHEMATIQUES", date: inDays(-1), valeur: "11", noteSur: "20" }] });
+        const list = await call("duels", { method: "GET", headers: { "x-edp-friends": b.session } });
+        const duel = list.payload.duels.find((item) => item.id === id);
+        assert.equal(duel.status, "done");
+        assert.deepEqual(duel.players.map((p) => p.grade).sort(), [11, 15]);
+        assert.equal(list.payload.points, 10); // B : estimation exacte
+        // compte sans profil Amis : rien
+        await syncFriendFromRaw("9999", { homeworks });
     });
 
     test("pas de note avant le controle", async () => {

@@ -55,6 +55,7 @@ import webpush from "web-push";
 import { clientIp, isForeignOrigin, isRateLimited, safeErrorCode, secretMatches } from "./_lib/security.js";
 
 import { buildSnapshot, diffSnapshots } from "../src/utils/notifications.js";
+import { syncFriendFromRaw } from "./friends.js";
 
 const ED_ORIGIN = "https://api.ecoledirecte.com";
 const ED_API_VERSION = "4.69.1";
@@ -567,6 +568,13 @@ async function checkSubscriber(config, key, redisKey, run = null) {
         session.token = result.token;
         session.token2fa = result.token2fa;
         raw = await fetchRaw(session, record);
+    }
+
+    // Amis : controles a venir et notes de duel, sans que l'eleve ouvre l'appli.
+    try {
+        await syncFriendFromRaw(record.accountId, raw);
+    } catch {
+        // jamais bloquant pour les notifications
     }
 
     upgradeTypes(record);

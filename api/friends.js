@@ -415,6 +415,80 @@ async function commonTests(config, myId, friendIds, mine) {
     return { tests, unknown };
 }
 
+/* ---------- Mise a jour automatique (serveur des notifications) ---------- */
+
+/** Controles a venir du cahier de texte EcoleDirecte brut ({ date: [devoirs] }). */
+export function testsFromHomeworks(homeworks) {
+    const tests = [];
+    const seen = new Set();
+    for (const [date, list] of Object.entries(homeworks ?? {})) {
+        if (!DATE_PATTERN.test(date) || daysFromToday(date) < 0 || daysFromToday(date) > 60) continue;
+        for (const homework of Array.isArray(list) ? list : []) {
+            if (homework?.interrogation !== true && homework?.interrogation !== 1 && homework?.interrogation !== "1") continue;
+            const subject = cleanText(homework.matiere, 60);
+            const key = `${date}|${subjectKey(subject)}`;
+            if (!subject || seen.has(key)) continue;
+            seen.add(key);
+            tests.push({ date, subject, subjectCode: String(homework.codeMatiere ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 20) });
+        }
+    }
+    return tests.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Note (sur 20) du controle d'un duel parmi les notes EcoleDirecte brutes. */
+export function duelGradeFromNotes(notes, duel) {
+    const code = String(duel.subjectCode ?? "").toUpperCase();
+    const subject = subjectKey(duel.subject);
+    let best = null;
+    for (const note of Array.isArray(notes) ? notes : []) {
+        const sameSubject = (code && String(note?.codeMatiere ?? "").toUpperCase() === code) || (subject && subjectKey(note?.libelleMatiere) === subject);
+        const date = String(note?.date ?? "").slice(0, 10);
+        if (!sameSubject || !DATE_PATTERN.test(date)) continue;
+        const distance = Math.abs(daysFromToday(date) - daysFromToday(duel.date));
+        if (distance > 3) continue;
+        const value = parseFloat(String(note.valeur ?? "").replace(",", "."));
+        const scale = parseFloat(String(note.noteSur ?? "20").replace(",", ".")) || 20;
+        if (!Number.isFinite(value) || value < 0 || value > scale) continue;
+        if (!best || distance < best.distance) best = { grade: Math.round((value / scale) * 20 * 4) / 4, distance };
+    }
+    return best?.grade ?? null;
+}
+
+/**
+ * Appele par la verification des notifications (api/push.js), qui lit deja
+ * le cahier de texte et les notes de l'eleve toutes les 5 min : ses controles
+ * a venir et ses notes de duel sont mis a jour sans qu'il ouvre l'appli.
+ */
+export async function syncFriendFromRaw(accountId, raw) {
+    const config = redisConfig();
+    if (!config || !/^\d{1,12}$/.test(String(accountId ?? ""))) return;
+    const id = await redisCommand(config, ["GET", keys.account(hashedId(config, `friends:${accountId}`))]);
+    if (!id) return; // pas de profil Amis
+
+    if (raw?.homeworks) {
+        const tests = testsFromHomeworks(raw.homeworks);
+        const snapshot = await readSnapshot(config, id);
+        if (JSON.stringify(snapshot.tests?.data ?? null) !== JSON.stringify(tests)) {
+            snapshot.tests = { data: tests, at: Date.now() };
+            await writeSnapshot(config, id, snapshot);
+        }
+    }
+
+    if (Array.isArray(raw?.grades)) {
+        const duelIds = (await redisCommand(config, ["SMEMBERS", keys.duels(id)])) ?? [];
+        for (const duelId of duelIds) {
+            const duel = await readDuel(config, duelId);
+            const player = duel?.players?.[id];
+            if (!duel || duel.status !== "open" || player?.status !== "accepted" || player.grade !== null || daysFromToday(duel.date) > 0) continue;
+            const grade = duelGradeFromNotes(raw.grades, duel);
+            if (grade === null) continue;
+            player.grade = grade;
+            await settleDuel(config, duel);
+            await writeDuel(config, duel);
+        }
+    }
+}
+
 async function readBody(req) {
     if (req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body)) return req.body;
     if (typeof req.body === "string") return JSON.parse(req.body || "{}");
