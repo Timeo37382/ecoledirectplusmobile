@@ -7,6 +7,7 @@ import { EdpDevice, isNativeApp } from "../../../utils/native";
 import { shareText } from "../../../utils/share";
 import Switch from "../../generic/UserInputs/Switch";
 import { Avatar } from "./Avatar";
+import DuelsCard, { DuelCreator } from "./Duels";
 import FriendSheet from "./FriendSheet";
 import QrScanner from "./QrScanner";
 
@@ -53,7 +54,7 @@ function isCompleteCode(value) {
     return /ami=/.test(value) || value.replace(/[^A-Z0-9]/gi, "").length === 8;
 }
 
-export default function Friends({ account, token, token2fa, setToken, isLoggedIn }) {
+export default function Friends({ account, token, token2fa, setToken, isLoggedIn, sortedHomeworks, fetchHomeworks }) {
     const location = useLocation();
     const navigate = useNavigate();
     const isGuest = account?.firstName === "Guest";
@@ -72,6 +73,8 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
     const [openFriend, setOpenFriend] = useState(null);
     const [scanning, setScanning] = useState(false);
     const [confirmNewCode, setConfirmNewCode] = useState(false);
+    const [duels, setDuels] = useState({ list: [], points: 0 });
+    const [duelTarget, setDuelTarget] = useState(undefined); // undefined = ferme, null = sans ami choisi
     const [reload, setReload] = useState(0);
     const inviteHandled = useRef(false);
     const dataRef = useRef(null);
@@ -85,6 +88,10 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
         localStorage.setItem(`edp-friends-share-${account.id}`, JSON.stringify(result.profile.share));
         window.dispatchEvent(new CustomEvent("edp-friends-share", { detail: { force } }));
     };
+
+    const loadDuels = () => client?.duels()
+        .then((result) => setDuels({ list: result.duels ?? [], points: result.points ?? 0 }))
+        .catch(() => {});
 
     const run = async (label, action, success) => {
         setBusy(label);
@@ -108,6 +115,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
         client.me().then((result) => {
             setData(result);
             announceShare(result);
+            loadDuels();
         }).catch((failure) => setError(failure.message));
     }, [client, isLoggedIn, reload]);
 
@@ -135,6 +143,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                 }
                 setData(result);
             }).catch(() => {});
+            loadDuels();
         };
         const timer = setInterval(refresh, 15000);
         document.addEventListener("visibilitychange", refresh);
@@ -300,8 +309,19 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                             )}
                         </section>
 
+                        {/* Duels de pronostics */}
+                        <DuelsCard
+                            order={1}
+                            duels={duels.list}
+                            points={duels.points}
+                            busy={busy !== ""}
+                            onNew={() => (data.friends.length > 0 ? setDuelTarget(null) : setMessage({ ok: false, text: "Ajoute d'abord un ami pour le défier." }))}
+                            onRespond={(id, accept, estimate) => run("duel", () => client.duelRespond(id, accept, estimate), accept ? "Défi relevé ⚔️" : "Défi refusé.").then(loadDuels)}
+                            onCancel={(id) => run("duel", () => client.duelCancel(id), "Duel annulé.").then(loadDuels)}
+                        />
+
                         {/* Ajouter : code ou scan du QR */}
-                        <section className="fr-card" style={{ "--order": 1 }}>
+                        <section className="fr-card" style={{ "--order": 2 }}>
                             <h2 className="fr-card-title">Ajouter un ami</h2>
                             <form className="fr-add" onSubmit={sendRequest}>
                                 <button type="button" className="fr-scan-button" onClick={startScan} aria-label="Scanner le QR code d'un ami">
@@ -323,7 +343,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                         </section>
 
                         {/* Mon code */}
-                        <section className="fr-card fr-mycode" style={{ "--order": 2 }}>
+                        <section className="fr-card fr-mycode" style={{ "--order": 3 }}>
                             <h2 className="fr-card-title">Mon code ami</h2>
                             <button type="button" className="fr-code" onClick={() => setShowQr((value) => !value)} aria-expanded={showQr}>
                                 {formatFriendCode(profile.code)}
@@ -354,7 +374,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                         </section>
 
                         {/* Partage */}
-                        <section className="fr-card" style={{ "--order": 3 }}>
+                        <section className="fr-card" style={{ "--order": 4 }}>
                             <h2 className="fr-card-title">Ce que je partage</h2>
                             <div className="fr-switches">
                                 <Switch id="fr-share-timetable" label="Emploi du temps" checked={profile.share.timetable} onChange={(event) => setShare("timetable", event.target.checked)} disabled={busy === "share"} />
@@ -388,6 +408,22 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                     busy={busy !== ""}
                     onClose={() => setOpenFriend(null)}
                     onRemove={() => run("remove", () => client.remove(openFriend.userId), `${openFriend.name} n'est plus dans tes amis.`).then(() => setOpenFriend(null))}
+                    onChallenge={() => { setDuelTarget(openFriend); setOpenFriend(null); }}
+                />
+            )}
+
+            {duelTarget !== undefined && data && (
+                <DuelCreator
+                    friends={data.friends}
+                    initialFriend={duelTarget}
+                    sortedHomeworks={sortedHomeworks}
+                    fetchHomeworks={fetchHomeworks}
+                    busy={busy !== ""}
+                    onClose={() => setDuelTarget(undefined)}
+                    onCreate={(duel) => run("duel", () => client.duelCreate(duel), "Duel lancé ⚔️ Tes amis vont recevoir l'invitation.").then((result) => {
+                        loadDuels();
+                        return Boolean(result);
+                    })}
                 />
             )}
         </div>

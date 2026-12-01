@@ -912,3 +912,10 @@ body:has(#friends) {
     margin-bottom: 10px;
     text-align: center;
 }
+
+.fr-challenge {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 4px;
+    font-size: var(--font-size-15);
+}

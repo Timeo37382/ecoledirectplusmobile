@@ -24,6 +24,15 @@
  *   POST ?action=device   { endpoint }      cet appareil recoit les notifications des
  *        Amis (demande recue, demande acceptee) ; il doit deja etre abonne aux
  *        notifications EDP pour ce meme compte
+ * Duels de pronostics (points virtuels, jamais d'argent) :
+ *   POST ?action=duel-create  { subject, subjectCode, date, estimate, friends: [1 a 5 amis] }
+ *   GET  ?action=duels                       mes duels (invitations, en cours, termines)
+ *   POST ?action=duel-respond { id, accept, estimate }
+ *   POST ?action=duel-report  { id, grade }  ma note du controle (/20), envoyee par l'appli
+ *   POST ?action=duel-cancel  { id }         le createur, tant qu'aucune note n'est connue
+ *   Chacun estime SA note ; quand les notes sont la : le plus proche de son
+ *   estimation gagne DUEL_POINTS.closest, la meilleure note DUEL_POINTS.best.
+ *
  *   GET  ?action=friend&userId=X            ce que cet ami partage (amis seulement),
  *        avec nos cours en commun marques
  *   POST ?action=delete                     supprime le profil et ses liens
@@ -80,7 +89,15 @@ const keys = {
     outgoing: (id) => `${PREFIX}out:${id}`,
     snapshot: (id) => `${PREFIX}snap:${id}`,
     devices: (id) => `${PREFIX}dev:${id}`,
+    duel: (id) => `${PREFIX}duel:${id}`,
+    duels: (id) => `${PREFIX}duels:${id}`,
 };
+
+const MAX_DUEL_FRIENDS = 5;
+const MAX_OPEN_DUELS = 30;
+const DUEL_TTL_S = 120 * 86_400;
+const DUEL_RESOLVE_AFTER_DAYS = 45; // controle jamais note : on cloture avec ce qu'on a
+const DUEL_POINTS = { closest: 10, best: 5 };
 
 const MAX_DEVICES = 8;
 
@@ -227,6 +244,128 @@ async function notifyUser(config, id, { title, body, tag }) {
     }
 }
 
+/* ---------- Duels ---------- */
+
+/** Note ou estimation sur 20, au quart de point. */
+export function cleanScore(value) {
+    const number = typeof value === "string" ? parseFloat(value.replace(",", ".")) : value;
+    if (typeof number !== "number" || !Number.isFinite(number) || number < 0 || number > 20) return null;
+    return Math.round(number * 4) / 4;
+}
+
+function daysFromToday(date) {
+    const today = new Date();
+    const start = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+    return Math.round((Date.parse(`${date}T00:00:00Z`) - start) / 86_400_000);
+}
+
+/**
+ * Resultat : parmi les joueurs qui ont estime ET recu leur note, le plus
+ * proche de son estimation gagne `closest` points, la meilleure note `best`
+ * (egalites : chacun les gagne). Il faut au moins 2 joueurs notes.
+ */
+export function scoreDuel(players) {
+    const scored = Object.entries(players).filter(([, player]) => player.status === "accepted" && player.estimate !== null && player.grade !== null);
+    if (scored.length < 2) return null;
+    const error = (player) => Math.abs(player.estimate - player.grade);
+    const minError = Math.min(...scored.map(([, player]) => error(player)));
+    const maxGrade = Math.max(...scored.map(([, player]) => player.grade));
+    const closest = scored.filter(([, player]) => error(player) === minError).map(([id]) => id);
+    const best = scored.filter(([, player]) => player.grade === maxGrade).map(([id]) => id);
+    const points = {};
+    for (const [id] of scored) {
+        points[id] = (closest.includes(id) ? DUEL_POINTS.closest : 0) + (best.includes(id) ? DUEL_POINTS.best : 0);
+    }
+    return { closest, best, points };
+}
+
+async function readDuel(config, id) {
+    const raw = await redisCommand(config, ["GET", keys.duel(id)]);
+    try {
+        return raw ? JSON.parse(raw) : null;
+    } catch {
+        return null;
+    }
+}
+
+async function writeDuel(config, duel) {
+    await redisCommand(config, ["SET", keys.duel(duel.id), JSON.stringify(duel), "EX", String(DUEL_TTL_S)]);
+}
+
+/** Termine le duel si possible (toutes les notes la, ou trop tard). Renvoie true si modifie. */
+async function settleDuel(config, duel) {
+    if (duel.status !== "open") return false;
+    const players = Object.values(duel.players);
+    const past = daysFromToday(duel.date) < 0;
+    // Invitations sans reponse une fois le controle passe : refusees.
+    let changed = false;
+    if (past) {
+        for (const player of players) {
+            if (player.status === "invited") {
+                player.status = "declined";
+                changed = true;
+            }
+        }
+    }
+    const accepted = players.filter((player) => player.status === "accepted");
+    const waiting = players.some((player) => player.status === "invited");
+    if (!waiting && accepted.length < 2) {
+        duel.status = "cancelled";
+        return true;
+    }
+    const allGraded = !waiting && accepted.every((player) => player.grade !== null);
+    const tooLate = daysFromToday(duel.date) < -DUEL_RESOLVE_AFTER_DAYS;
+    if (!allGraded && !tooLate) return changed;
+
+    const result = scoreDuel(duel.players);
+    if (!result) {
+        duel.status = "cancelled";
+        return true;
+    }
+    duel.status = "done";
+    duel.result = { ...result, at: Date.now() };
+    for (const [id, points] of Object.entries(result.points)) {
+        const user = await readUser(config, id);
+        if (!user) continue;
+        user.points = (user.points ?? 0) + points;
+        await writeUser(config, id, user);
+        const won = result.closest.includes(id);
+        await notifyUser(config, id, {
+            title: `Duel ${duel.subject} terminé`,
+            body: points > 0 ? `+${points} points${won ? " : meilleur pronostic 🎯" : ""}${result.best.includes(id) ? " · meilleure note 🏆" : ""}` : "Pas de points cette fois. Revanche ?",
+            tag: `friends-duel-${duel.id}`,
+        });
+    }
+    return true;
+}
+
+async function duelView(config, duel, me) {
+    const players = await Promise.all(Object.entries(duel.players).map(async ([id, player]) => {
+        const user = await readUser(config, id);
+        return {
+            userId: id,
+            name: user?.name ?? "Ancien ami",
+            status: player.status,
+            estimate: player.estimate,
+            // Les notes ne se voient qu'une fois le duel termine.
+            grade: duel.status === "done" || id === me ? player.grade : (player.grade !== null ? "hidden" : null),
+            points: duel.result?.points?.[id] ?? null,
+            me: id === me,
+        };
+    }));
+    return {
+        id: duel.id,
+        creator: duel.creator,
+        subject: duel.subject,
+        subjectCode: duel.subjectCode,
+        date: duel.date,
+        status: duel.status,
+        createdAt: duel.createdAt,
+        result: duel.result ? { closest: duel.result.closest, best: duel.result.best, at: duel.result.at } : null,
+        players,
+    };
+}
+
 async function readBody(req) {
     if (req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body)) return req.body;
     if (typeof req.body === "string") return JSON.parse(req.body || "{}");
@@ -279,7 +418,7 @@ async function sessionUser(config, req) {
 }
 
 function publicProfile(id, user) {
-    return { userId: id, name: user.name };
+    return { userId: id, name: user.name, points: user.points ?? 0 };
 }
 
 async function profilesOf(config, ids) {
@@ -298,7 +437,7 @@ async function mePayload(config, id, user) {
         redisCommand(config, ["SMEMBERS", keys.outgoing(id)]),
     ]);
     return {
-        profile: { userId: id, name: user.name, code: user.code, share: shareOf(user) },
+        profile: { userId: id, name: user.name, code: user.code, share: shareOf(user), points: user.points ?? 0 },
         friends: await profilesOf(config, friends),
         incoming: await profilesOf(config, incoming),
         outgoing: await profilesOf(config, outgoing),
@@ -400,6 +539,23 @@ export default async function handler(req, res) {
 
         if (action === "me") {
             return res.status(200).json({ code: 200, ...(await mePayload(config, me.id, me.user)) });
+        }
+
+        if (action === "duels") {
+            const ids = (await redisCommand(config, ["SMEMBERS", keys.duels(me.id)])) ?? [];
+            const list = [];
+            for (const id of ids) {
+                const duel = await readDuel(config, id);
+                if (!duel) {
+                    await redisCommand(config, ["SREM", keys.duels(me.id), id]);
+                    continue;
+                }
+                if (await settleDuel(config, duel)) await writeDuel(config, duel);
+                list.push(await duelView(config, duel, me.id));
+            }
+            list.sort((a, b) => b.createdAt - a.createdAt);
+            const user = await readUser(config, me.id);
+            return res.status(200).json({ code: 200, duels: list.slice(0, 40), points: user?.points ?? 0 });
         }
 
         if (action === "friend") {
@@ -538,6 +694,91 @@ export default async function handler(req, res) {
             return res.status(200).json({ code: 200 });
         }
 
+        if (action === "duel-create") {
+            const subject = cleanText(body?.subject, 60);
+            const subjectCode = String(body?.subjectCode ?? "").slice(0, 20);
+            const date = String(body?.date ?? "");
+            const estimate = cleanScore(body?.estimate);
+            const invited = [...new Set(Array.isArray(body?.friends) ? body.friends.map(String) : [])];
+            if (!subject || !/^[A-Za-z0-9_-]*$/.test(subjectCode) || !DATE_PATTERN.test(date) || estimate === null) {
+                return res.status(400).json({ code: 400, message: "Duel incomplet." });
+            }
+            const delta = daysFromToday(date);
+            if (delta < 0 || delta > 60) return res.status(400).json({ code: 400, message: "Choisis un contrôle à venir." });
+            if (invited.length < 1 || invited.length > MAX_DUEL_FRIENDS) {
+                return res.status(400).json({ code: 400, message: `Invite de 1 à ${MAX_DUEL_FRIENDS} amis.` });
+            }
+            for (const other of invited) {
+                if (!(await redisCommand(config, ["SISMEMBER", keys.friends(me.id), other]))) {
+                    return res.status(400).json({ code: 400, message: "Tu ne peux défier que tes amis." });
+                }
+            }
+            if (Number(await redisCommand(config, ["SCARD", keys.duels(me.id)])) >= MAX_OPEN_DUELS * 4) {
+                return res.status(409).json({ code: 409, message: "Trop de duels. Attends que les précédents se terminent." });
+            }
+            const id = randomBytes(9).toString("base64url");
+            const duel = {
+                id,
+                creator: me.id,
+                subject,
+                subjectCode,
+                date,
+                status: "open",
+                createdAt: Date.now(),
+                players: { [me.id]: { status: "accepted", estimate, grade: null } },
+            };
+            for (const other of invited) duel.players[other] = { status: "invited", estimate: null, grade: null };
+            await writeDuel(config, duel);
+            await Promise.all([me.id, ...invited].map((user) => redisCommand(config, ["SADD", keys.duels(user), id])));
+            const when = new Date(`${date}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+            await Promise.all(invited.map((other) => notifyUser(config, other, {
+                title: `${me.user.name} te défie ⚔️`,
+                body: `Contrôle de ${subject} (${when}) : estime ta note !`,
+                tag: `friends-duel-${id}`,
+            })));
+            return res.status(200).json({ code: 200, duel: await duelView(config, duel, me.id) });
+        }
+
+        if (action === "duel-respond" || action === "duel-report" || action === "duel-cancel") {
+            const id = String(body?.id ?? "");
+            const duel = /^[A-Za-z0-9_-]{8,20}$/.test(id) ? await readDuel(config, id) : null;
+            const player = duel?.players?.[me.id];
+            if (!duel || !player) return res.status(404).json({ code: 404, message: "Duel introuvable." });
+            if (duel.status !== "open") return res.status(409).json({ code: 409, message: "Ce duel est terminé." });
+
+            if (action === "duel-respond") {
+                if (player.status !== "invited") return res.status(409).json({ code: 409, message: "Tu as déjà répondu." });
+                if (body?.accept === true) {
+                    const estimate = cleanScore(body?.estimate);
+                    if (estimate === null) return res.status(400).json({ code: 400, message: "Estime ta note (0 à 20)." });
+                    if (daysFromToday(duel.date) < 0) return res.status(409).json({ code: 409, message: "Trop tard : le contrôle est passé." });
+                    player.status = "accepted";
+                    player.estimate = estimate;
+                    await notifyUser(config, duel.creator, {
+                        title: "Duel accepté ⚔️",
+                        body: `${me.user.name} relève ton défi en ${duel.subject}.`,
+                        tag: `friends-duel-${duel.id}`,
+                    });
+                } else {
+                    player.status = "declined";
+                }
+            } else if (action === "duel-report") {
+                const grade = cleanScore(body?.grade);
+                if (player.status !== "accepted" || grade === null) return res.status(400).json({ code: 400, message: "Note invalide." });
+                if (daysFromToday(duel.date) > 0) return res.status(409).json({ code: 409, message: "Le contrôle n'a pas encore eu lieu." });
+                player.grade = grade;
+            } else {
+                if (duel.creator !== me.id) return res.status(403).json({ code: 403, message: "Seul le créateur peut annuler." });
+                if (Object.values(duel.players).some((other) => other.grade !== null)) {
+                    return res.status(409).json({ code: 409, message: "Trop tard : des notes sont déjà connues." });
+                }
+                duel.status = "cancelled";
+            }
+            await settleDuel(config, duel);
+            await writeDuel(config, duel);
+            return res.status(200).json({ code: 200, duel: await duelView(config, duel, me.id) });
+        }
+
         if (action === "new-code") {
             await assignNewCode(config, me.id, me.user);
             await writeUser(config, me.id, me.user);
@@ -554,7 +795,7 @@ export default async function handler(req, res) {
                 await unlink(config, me.id, other);
             }
             await Promise.all([
-                redisCommand(config, ["DEL", keys.user(me.id), keys.friends(me.id), keys.incoming(me.id), keys.outgoing(me.id), keys.snapshot(me.id), keys.devices(me.id)]),
+                redisCommand(config, ["DEL", keys.user(me.id), keys.friends(me.id), keys.incoming(me.id), keys.outgoing(me.id), keys.snapshot(me.id), keys.devices(me.id), keys.duels(me.id)]),
                 me.user.code ? redisCommand(config, ["DEL", keys.code(me.user.code)]) : null,
             ]);
             return res.status(200).json({ code: 200, deleted: true });

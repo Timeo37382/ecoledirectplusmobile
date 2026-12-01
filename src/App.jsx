@@ -25,6 +25,7 @@ import { initNativePush, isServerPushActiveFor, kickServerCheckIfStale } from ".
 import { syncNativeNotificationPermission } from "./utils/notifications";
 import { rememberDefaultSubjectColors } from "./utils/subjectColors";
 import { clearOfflineCache } from "./utils/offlineCache";
+import { reportDuelGrades } from "./utils/duels";
 import { registerFriendsDevice, shareGradesWithFriends, shareTimetableWithFriends } from "./utils/friendsShare";
 import { apiRoot, bodyContentType, isProxyTransport, setTransport, TRANSPORT, SESSION_IDENTITY, SESSION_IDENTITY_HEADER, MOBILE_API_VERSION, setSessionIdentity } from "./utils/api";
 import EdpuLogo from "./components/graphics/EdpuLogo";
@@ -3601,6 +3602,14 @@ export default function App({ edpFetch }) {
         };
     }, [isLoggedIn, activeAccount]);
 
+    // Duels : notes des controles en duel, envoyees des qu'elles arrivent.
+    const rawNotesForDuels = grades?.[activeAccount]?.notes;
+    useEffect(() => {
+        const account = accountsListState[activeAccount];
+        if (!isLoggedIn || !account || !rawNotesForDuels) return;
+        reportDuelGrades(account, friendsShareRefs.current.session, rawNotesForDuels).catch(() => {});
+    }, [isLoggedIn, activeAccount, rawNotesForDuels]);
+
     // Moyennes : des qu'elles sont chargees (aucune requete EcoleDirecte en plus).
     const sortedGradesForFriends = userData?.[activeAccount]?.sortedGrades;
     const activePeriodForFriends = userData?.[activeAccount]?.activePeriod;
@@ -3761,7 +3770,7 @@ export default function App({ edpFetch }) {
                             path: "friends",
                         },
                         {
-                            element: <Friends account={accountsListState[activeAccount]} token={tokenState} token2fa={token2faState} setToken={setTokenState} isLoggedIn={isLoggedIn} />,
+                            element: <Friends account={accountsListState[activeAccount]} token={tokenState} token2fa={token2faState} setToken={setTokenState} isLoggedIn={isLoggedIn} sortedHomeworks={userData?.[activeAccount]?.sortedHomeworks} fetchHomeworks={fetchHomeworks} rawNotes={grades?.[activeAccount]?.notes} />,
                             path: ":userId/friends"
                         },
                         {

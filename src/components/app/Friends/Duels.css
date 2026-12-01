@@ -1,0 +1,290 @@
+/* Duels de pronostics (Duels.jsx). 1rem = 10px. */
+
+.duel-points {
+    margin-left: 8px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: rgba(247, 201, 72, .18);
+    color: rgb(247, 201, 72);
+    font-size: var(--font-size-14);
+    font-weight: var(--font-weight-extra-bold);
+}
+
+.duel-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.duel-card {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgb(var(--background-color-0), .4);
+    animation: fr-rise-in .4s var(--timing-function-spring-effect) backwards;
+}
+
+.duel-card.invitation {
+    box-shadow: inset 0 0 0 2px rgba(var(--border-color-0), .55);
+}
+
+.duel-card.done {
+    opacity: .92;
+}
+
+.duel-card-title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: var(--font-size-15);
+    color: rgb(var(--text-color-main));
+}
+
+.duel-card-status,
+.duel-card-date {
+    font-size: var(--font-size-13);
+    color: rgb(var(--text-color-alt));
+}
+
+.duel-card-date {
+    margin: 2px 0 8px;
+}
+
+.duel-players {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 8px;
+}
+
+.duel-player {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+    border-radius: 10px;
+}
+
+.duel-player .fr-avatar {
+    flex: 0 0 28px;
+    height: 28px;
+    font-size: var(--font-size-12);
+}
+
+.duel-player.won {
+    background: rgba(var(--border-color-success), .15);
+}
+
+.duel-player.declined {
+    opacity: .5;
+}
+
+.duel-player-name {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--font-size-14);
+    font-weight: var(--font-weight-semi-bold);
+    color: rgb(var(--text-color-main));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.duel-player-values {
+    font-size: var(--font-size-13);
+    color: rgb(var(--text-color-alt));
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.duel-player-points {
+    margin-left: 6px;
+    font-size: var(--font-size-14);
+    font-weight: var(--font-weight-extra-bold);
+    color: rgb(var(--border-color-success));
+}
+
+.duel-cancel {
+    margin-top: 8px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: rgb(var(--text-color-alt));
+    font: inherit;
+    font-size: var(--font-size-13);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.duel-new {
+    width: 100%;
+    margin-top: 12px;
+}
+
+/* - - - Choix de la note - - - */
+.duel-estimate {
+    display: grid;
+    grid-template-columns: 44px 1fr 44px;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0 10px;
+}
+
+.duel-estimate-step {
+    height: 44px;
+    border: none;
+    border-radius: 12px;
+    background: rgb(var(--background-color-2));
+    color: rgb(var(--text-color-main));
+    font: inherit;
+    font-size: 2.2rem;
+    font-weight: var(--font-weight-extra-bold);
+    cursor: pointer;
+    transition: scale .1s;
+}
+
+.duel-estimate-step:active {
+    scale: .92;
+}
+
+.duel-estimate-value {
+    text-align: center;
+    color: rgb(var(--text-color-main));
+}
+
+.duel-estimate-value strong {
+    font-size: 3.2rem;
+    font-weight: var(--font-weight-extra-bold);
+    font-variant-numeric: tabular-nums;
+}
+
+.duel-estimate-value span {
+    margin-left: 2px;
+    font-size: var(--font-size-15);
+    color: rgb(var(--text-color-alt));
+}
+
+.duel-estimate input[type="range"] {
+    grid-column: 1 / -1;
+    width: 100%;
+    accent-color: rgb(var(--border-color-0));
+}
+
+/* - - - Fenetre "Nouveau duel" - - - */
+.duel-icon {
+    flex: 0 0 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: rgba(var(--border-color-0), .2);
+    font-size: 2rem;
+}
+
+.duel-step {
+    margin: 14px 2px 8px;
+    font-size: var(--font-size-15);
+    font-weight: var(--font-weight-extra-bold);
+    color: rgb(var(--text-color-main));
+}
+
+.duel-step small {
+    font-weight: var(--font-weight-semi-bold);
+    color: rgb(var(--text-color-alt));
+}
+
+.duel-tests {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.duel-test {
+    width: 100%;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border: none;
+    border-radius: 12px;
+    background: rgb(var(--background-color-2));
+    color: rgb(var(--text-color-main));
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: box-shadow .2s, background-color .2s;
+}
+
+.duel-test.active {
+    background: rgba(var(--border-color-0), .22);
+    box-shadow: inset 0 0 0 2px rgb(var(--border-color-0));
+}
+
+.duel-test-subject {
+    font-size: var(--font-size-15);
+    font-weight: var(--font-weight-semi-bold);
+}
+
+.duel-test-date {
+    font-size: var(--font-size-13);
+    color: rgb(var(--text-color-alt));
+    white-space: nowrap;
+}
+
+.duel-friends {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.duel-friend {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px 4px 4px;
+    border: none;
+    border-radius: 999px;
+    background: rgb(var(--background-color-2));
+    color: rgb(var(--text-color-main));
+    font: inherit;
+    font-size: var(--font-size-14);
+    font-weight: var(--font-weight-semi-bold);
+    cursor: pointer;
+    transition: box-shadow .2s, background-color .2s;
+}
+
+.duel-friend .fr-avatar {
+    flex: 0 0 28px;
+    height: 28px;
+    font-size: var(--font-size-12);
+}
+
+.duel-friend.active {
+    background: rgba(var(--border-color-0), .22);
+    box-shadow: inset 0 0 0 2px rgb(var(--border-color-0));
+}
+
+.duel-rules {
+    margin: 14px 2px 10px;
+}
+
+.duel-launch {
+    width: 100%;
+    min-height: 46px;
+    margin-bottom: 6px;
+    font-size: var(--font-size-16);
+}
+
+.fr-sheet-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.fr-sheet-actions .fr-button {
+    flex: 1;
+}

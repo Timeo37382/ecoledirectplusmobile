@@ -10,7 +10,7 @@
 import { afterEach, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-import friendsHandler, { normalizeCode, sanitizeSnapshot, subjectKey, validDisplayName } from "../api/friends.js";
+import friendsHandler, { cleanScore, normalizeCode, sanitizeSnapshot, scoreDuel, subjectKey, validDisplayName } from "../api/friends.js";
 
 const REDIS_URL = "https://fake-redis.test";
 const realFetch = globalThis.fetch;
@@ -149,7 +149,7 @@ describe("amis : serveur", () => {
         const seen = await call("me", { method: "GET", headers: { "x-edp-friends": a.session } });
         assert.deepEqual(seen.payload.incoming.map((p) => p.name), ["Léa M."]);
         // seul le nom "Prénom N." est expose
-        assert.deepEqual(Object.keys(seen.payload.incoming[0]).sort(), ["name", "userId"]);
+        assert.deepEqual(Object.keys(seen.payload.incoming[0]).sort(), ["name", "points", "userId"]);
 
         const accepted = await call("respond", { headers: { "x-edp-friends": a.session }, body: { userId: seen.payload.incoming[0].userId, accept: true } });
         assert.deepEqual(accepted.payload.friends.map((p) => p.name), ["Léa M."]);
@@ -283,5 +283,87 @@ describe("amis : partage", () => {
         const res = await call("friend", { method: "GET", headers: { "x-edp-friends": b.session }, query: { userId: a.profile.userId } });
         assert.equal(res.statusCode, 404);
         assert.equal(res.payload.timetable, undefined);
+    });
+});
+
+describe("amis : duels", () => {
+    const inDays = (days) => {
+        const date = new Date();
+        date.setUTCDate(date.getUTCDate() + days);
+        return date.toISOString().slice(0, 10);
+    };
+
+    async function trio() {
+        const a = await register("1001", "Tim C.");
+        const b = await register("1002", "Léa M.");
+        OWNERS["1003"] = "token-c";
+        const c = await register("1003", "Hugo B.");
+        for (const other of [b, c]) {
+            await call("request", { headers: { "x-edp-friends": other.session }, body: { code: a.profile.code } });
+            await call("respond", { headers: { "x-edp-friends": a.session }, body: { userId: other.profile.userId, accept: true } });
+        }
+        return { a, b, c };
+    }
+
+    test("points : le plus proche gagne, bonus a la meilleure note, egalites partagees", () => {
+        const result = scoreDuel({
+            a: { status: "accepted", estimate: 14, grade: 15 },
+            b: { status: "accepted", estimate: 12, grade: 12.5 },
+            c: { status: "accepted", estimate: 18, grade: 15 },
+            d: { status: "declined", estimate: null, grade: null },
+        });
+        assert.deepEqual(result.closest, ["b"]);
+        assert.deepEqual(result.best.sort(), ["a", "c"]);
+        assert.deepEqual(result.points, { a: 5, b: 10, c: 5 });
+        assert.equal(scoreDuel({ a: { status: "accepted", estimate: 10, grade: 10 } }), null);
+        assert.equal(cleanScore("14,3"), 14.25);
+        assert.equal(cleanScore(21), null);
+    });
+
+    test("parcours complet : defi, acceptation, notes, points", async () => {
+        const { a, b, c } = await trio();
+        const created = await call("duel-create", { headers: { "x-edp-friends": a.session }, body: { subject: "Maths", subjectCode: "MATHS", date: inDays(0), estimate: 14, friends: [b.profile.userId, c.profile.userId] } });
+        assert.equal(created.statusCode, 200, JSON.stringify(created.payload));
+        const id = created.payload.duel.id;
+
+        // B accepte (estime 12), C refuse
+        assert.equal((await call("duel-respond", { headers: { "x-edp-friends": b.session }, body: { id, accept: true, estimate: 12 } })).statusCode, 200);
+        await call("duel-respond", { headers: { "x-edp-friends": c.session }, body: { id, accept: false } });
+
+        // notes : A 15 (ecart 1), B 12.5 (ecart 0.5) -> B plus proche, A meilleure note
+        await call("duel-report", { headers: { "x-edp-friends": a.session }, body: { id, grade: 15 } });
+        // note de A pas encore visible pour B
+        const during = await call("duels", { method: "GET", headers: { "x-edp-friends": b.session } });
+        assert.equal(during.payload.duels[0].players.find((p) => p.name === "Tim C.").grade, "hidden");
+        const done = await call("duel-report", { headers: { "x-edp-friends": b.session }, body: { id, grade: 12.5 } });
+        assert.equal(done.payload.duel.status, "done");
+
+        const listA = await call("duels", { method: "GET", headers: { "x-edp-friends": a.session } });
+        const listB = await call("duels", { method: "GET", headers: { "x-edp-friends": b.session } });
+        assert.equal(listA.payload.points, 5);
+        assert.equal(listB.payload.points, 10);
+        assert.equal(listB.payload.duels[0].players.find((p) => p.name === "Tim C.").grade, 15);
+    });
+
+    test("refus de tous : duel annule ; seuls des amis ; 5 amis au plus", async () => {
+        const { a, b } = await trio();
+        const created = await call("duel-create", { headers: { "x-edp-friends": a.session }, body: { subject: "SVT", subjectCode: "SVT", date: inDays(3), estimate: 10, friends: [b.profile.userId] } });
+        const id = created.payload.duel.id;
+        const declined = await call("duel-respond", { headers: { "x-edp-friends": b.session }, body: { id, accept: false } });
+        assert.equal(declined.payload.duel.status, "cancelled");
+
+        const stranger = await call("duel-create", { headers: { "x-edp-friends": a.session }, body: { subject: "SVT", subjectCode: "SVT", date: inDays(3), estimate: 10, friends: ["inconnu12345"] } });
+        assert.equal(stranger.statusCode, 400);
+        const tooMany = await call("duel-create", { headers: { "x-edp-friends": a.session }, body: { subject: "SVT", subjectCode: "SVT", date: inDays(3), estimate: 10, friends: ["a1234567", "b1234567", "c1234567", "d1234567", "e1234567", "f1234567"] } });
+        assert.equal(tooMany.statusCode, 400);
+        const past = await call("duel-create", { headers: { "x-edp-friends": a.session }, body: { subject: "SVT", subjectCode: "SVT", date: inDays(-2), estimate: 10, friends: [b.profile.userId] } });
+        assert.equal(past.statusCode, 400);
+    });
+
+    test("pas de note avant le controle", async () => {
+        const { a, b } = await trio();
+        const created = await call("duel-create", { headers: { "x-edp-friends": a.session }, body: { subject: "SVT", subjectCode: "SVT", date: inDays(5), estimate: 10, friends: [b.profile.userId] } });
+        const early = await call("duel-report", { headers: { "x-edp-friends": a.session }, body: { id: created.payload.duel.id, grade: 12 } });
+        assert.equal(early.statusCode, 409);
     });
 });

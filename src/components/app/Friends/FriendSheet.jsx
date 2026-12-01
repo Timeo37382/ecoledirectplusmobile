@@ -185,7 +185,7 @@ function Grades({ part }) {
     );
 }
 
-export default function FriendSheet({ friend, client, busy, onRemove, onClose }) {
+export default function FriendSheet({ friend, client, busy, onRemove, onClose, onChallenge }) {
     const [data, setData] = useState(null);
     const [error, setError] = useState("");
     const [confirmRemove, setConfirmRemove] = useState(false);
@@ -280,6 +280,12 @@ export default function FriendSheet({ friend, client, busy, onRemove, onClose })
                             {part ? <Component part={part} /> : <p className="fr-empty">Rien reçu pour l'instant : {friend.name} doit avoir la dernière version d'EDP Mobile et l'ouvrir une fois.</p>}
                         </section>
                     ))}
+
+                    {onChallenge && (
+                        <button type="button" className="fr-button primary fr-challenge" onClick={onChallenge}>
+                            Défier {friend.name} ⚔️
+                        </button>
+                    )}
 
                     {confirmRemove ? (
                         <div className="fr-actions fr-remove-confirm">

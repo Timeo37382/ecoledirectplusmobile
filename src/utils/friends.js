@@ -98,6 +98,11 @@ export function friendsClient(account, session) {
         newCode: () => authed("new-code"),
         publish: (parts) => authed("publish", { body: parts }),
         device: (endpoint) => authed("device", { body: { endpoint } }),
+        duels: () => authed("duels", { method: "GET" }),
+        duelCreate: (duel) => authed("duel-create", { body: duel }),
+        duelRespond: (id, accept, estimate) => authed("duel-respond", { body: { id, accept, estimate } }),
+        duelReport: (id, grade) => authed("duel-report", { body: { id, grade } }),
+        duelCancel: (id) => authed("duel-cancel", { body: { id } }),
         friend: (userId) => authed(`friend&userId=${encodeURIComponent(userId)}`, { method: "GET" }),
         deleteProfile: async () => {
             const data = await authed("delete");
