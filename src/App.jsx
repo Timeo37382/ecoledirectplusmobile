@@ -24,6 +24,7 @@ import { NOTIFICATION_TYPES, buildSnapshot, diffSnapshots, readSnapshot, writeSn
 import { initNativePush, isServerPushActiveFor, kickServerCheckIfStale } from "./utils/push";
 import { syncNativeNotificationPermission } from "./utils/notifications";
 import { rememberDefaultSubjectColors } from "./utils/subjectColors";
+import { clearOfflineCache } from "./utils/offlineCache";
 import { registerFriendsDevice, shareGradesWithFriends, shareTimetableWithFriends } from "./utils/friendsShare";
 import { apiRoot, bodyContentType, isProxyTransport, setTransport, TRANSPORT, SESSION_IDENTITY, SESSION_IDENTITY_HEADER, MOBILE_API_VERSION, setSessionIdentity } from "./utils/api";
 import EdpuLogo from "./components/graphics/EdpuLogo";
@@ -486,6 +487,7 @@ export default function App({ edpFetch }) {
     const [A2FInfo, setA2FInfo] = useState(A2FInfoFromLS); // informations d'authentification à deux facteurs (cn, cv)
     const [requireA2F, setRequireA2F] = useState(false); // trigger or not the A2F pop-up
     const [isLoggedIn, setIsLoggedIn] = useState(false);
+    const offlineModeRef = useRef(false);
     const [activeAccount, setActiveAccount] = useState(oldActiveAccountFromLs); // compte actuellement sélectionné (utile pour les comptes parents)
     // Connexion permanente : toujours actif, et rien ne peut le desactiver
     // (les anciens appels a setKeepLoggedIn n'ont plus d'effet).
@@ -1685,6 +1687,25 @@ export default function App({ edpFetch }) {
         localStorage.setItem("token", "none");
     }
 
+    /**
+     * Mode hors ligne : sans reseau, on entre avec le dernier compte connu
+     * (les pages relisent les donnees gardees sur l'appareil, voir
+     * utils/offlineCache.js). Au retour du reseau, reconnexion normale.
+     */
+    function enterOfflineMode() {
+        try {
+            const accountsList = JSON.parse(localStorage.getItem("accountsList") ?? "[]");
+            if (!Array.isArray(accountsList) || accountsList.length === 0) return false;
+            const storedToken = localStorage.getItem("token");
+            setUserInfo(storedToken && storedToken !== "none" ? storedToken : "offline", accountsList);
+            setIsLoggedIn(true);
+            offlineModeRef.current = true;
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
     function loginFromOldAuthInfo(token, accountsList) {
         // En cas de rafraichissement de la page, recovery des informations à partir du token s'il n'a pas expiré
         if (!!token && token !== "none" && accountsList.length > 0) {
@@ -1804,6 +1825,11 @@ export default function App({ edpFetch }) {
             submitButtonText: "",
             submitErrorMessage: ""
         };
+
+        // Pas de reseau : on entre quand meme avec les donnees gardees.
+        if (navigator.onLine === false && enterOfflineMode()) {
+            return;
+        }
 
         try {
             await setupGtkToken();
@@ -2038,6 +2064,10 @@ export default function App({ edpFetch }) {
             }
         }
         catch (error) {
+            // Serveur injoignable (pas d'internet) : mode hors ligne.
+            if (error.name !== 'AbortError' && error instanceof TypeError && enterOfflineMode()) {
+                return;
+            }
             if (error.name !== 'AbortError') {
                 console.error(error);
                 messages.submitButtonText = "Échec de la connexion";
@@ -3424,6 +3454,9 @@ export default function App({ edpFetch }) {
     }
 
     function logout() {
+        // Donnees gardees pour le mode hors ligne : effacees.
+        clearOfflineCache().catch(() => {});
+        offlineModeRef.current = false;
         // suppression des informations de connexion
         localStorage.removeItem("token");
         localStorage.removeItem("accountsList");
@@ -3576,6 +3609,20 @@ export default function App({ edpFetch }) {
         if (!isLoggedIn || !account || !sortedGradesForFriends) return;
         shareGradesWithFriends(account, friendsShareRefs.current.session, sortedGradesForFriends, activePeriodForFriends).catch(() => {});
     }, [isLoggedIn, activeAccount, sortedGradesForFriends, activePeriodForFriends]);
+
+    /* ################################ MODE HORS LIGNE ################################ */
+
+    // Retour du reseau apres une entree hors ligne : reconnexion (silencieuse
+    // si "rester connecte"), puis les pages rechargent des donnees fraiches.
+    useEffect(() => {
+        const onOnline = () => {
+            if (!offlineModeRef.current) return;
+            offlineModeRef.current = false;
+            requireLogin();
+        };
+        window.addEventListener("online", onOnline);
+        return () => window.removeEventListener("online", onOnline);
+    }, []);
 
     /* ################################ MODE D'AFFICHAGE ################################ */
 

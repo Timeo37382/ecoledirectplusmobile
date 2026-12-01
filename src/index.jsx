@@ -4,6 +4,8 @@ import DOMNotification from "./components/generic/PopUps/Notification";
 import App from "./App";
 import { getOS } from "./utils/utils";
 import { installIosTapFix } from "./utils/iosTapFix";
+import { announceOfflineData, announceOnlineData, cachedResponse, offlineKey, rememberResponse } from "./utils/offlineCache";
+import OfflineBanner from "./components/generic/OfflineBanner";
 
 // iPhone : un toucher net produit toujours un clic (voir utils/iosTapFix.js).
 installIosTapFix();
@@ -57,6 +59,21 @@ function isGuestRequest(fetchParams) {
     return token === GUEST_TOKEN;
 }
 
+function requestToken(fetchParams) {
+    const headers = fetchParams?.headers;
+    if (!headers) return undefined;
+    return headers instanceof Headers ? headers.get("X-Token") : headers["X-Token"];
+}
+
+/** Copie gardee sur l'appareil, au format attendu par l'appli (jeton actuel garde). */
+async function offlineCopy(key, fetchParams, dataType) {
+    const entry = await cachedResponse(key);
+    if (!entry) return null;
+    announceOfflineData(entry.at);
+    const json = { ...entry.json, token: requestToken(fetchParams) || entry.json.token };
+    return dataType === "json" ? json : JSON.stringify(json);
+}
+
 async function edpFetch(url, fetchParams, dataType) {
     // Le compte invite lit ses donnees dans src/data : inutile (et nuisible) de
     // contacter EcoleDirecte avec un faux jeton. Sans ce court-circuit, l'echec
@@ -67,7 +84,42 @@ async function edpFetch(url, fetchParams, dataType) {
         const fakeResponse = { code: 49969, token: GUEST_TOKEN, data: {} };
         return dataType === "json" ? fakeResponse : JSON.stringify(fakeResponse);
     }
-    return fetch(url, fetchParams).then((response) => response[dataType]())
+    // Mode hors ligne (utils/offlineCache.js) : les lectures reussies sont
+    // gardees ; sans reseau, on relit la derniere copie.
+    const key = offlineKey(url, fetchParams);
+    if (key && navigator.onLine === false) {
+        const copy = await offlineCopy(key, fetchParams, dataType);
+        if (copy !== null) return copy;
+    }
+    try {
+        const response = await fetch(url, fetchParams);
+        const value = await response[dataType]();
+        if (key) {
+            let json = value;
+            if (dataType !== "json") {
+                try {
+                    json = JSON.parse(value);
+                } catch {
+                    json = null;
+                }
+            }
+            if (json?.code === 200) {
+                announceOnlineData();
+                rememberResponse(key, json).catch(() => {});
+            }
+        }
+        return value;
+    } catch (error) {
+        if (key && error?.name !== "AbortError") {
+            const copy = await offlineCopy(key, fetchParams, dataType);
+            if (copy !== null) return copy;
+            if (error instanceof TypeError) {
+                announceOfflineData(null);
+                throw new Error("Hors ligne : pas encore enregistré sur ce téléphone. Ce sera fait à ta prochaine connexion.");
+            }
+        }
+        throw error;
+    }
 }
 
 // L'ecran de lancement reste jusqu'a ce que l'appli ait vraiment quelque chose
@@ -101,6 +153,7 @@ createRoot(document.getElementById("root")).render(
         <DOMNotification>
             {/* <HelmetProvider> */}
                 <App edpFetch={edpFetch} />
+                <OfflineBanner />
             {/* </HelmetProvider> */}
         </DOMNotification>
     </StrictMode>

@@ -1,0 +1,24 @@
+/* Notification "Hors ligne" facon Xbox (OfflineBanner.jsx) : reprend le
+ * style de l'ile des nouveautes (app/Header/UpdatesIsland.css). */
+
+.offline-island-anchor .updates-island {
+    cursor: default;
+}
+
+.updates-island.type-offline { --island-accent: 255, 181, 71; }
+.updates-island.type-online { --island-accent: 98, 207, 122; }
+
+.offline-island-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: rgb(var(--island-accent));
+    vertical-align: 1px;
+    animation: offline-island-pulse 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes offline-island-pulse {
+    from { opacity: .35; }
+}
