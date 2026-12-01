@@ -5,7 +5,7 @@
     cursor: default;
 }
 
-.updates-island.type-offline { --island-accent: 255, 181, 71; }
+.updates-island.type-offline { --island-accent: 235, 87, 87; }
 .updates-island.type-online { --island-accent: 98, 207, 122; }
 
 .offline-island-dot {
