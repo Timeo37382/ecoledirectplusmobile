@@ -72,6 +72,10 @@ export async function initNativePush() {
     if (!isNative()) return;
     // Rattrapage des notifications perdues (APK 1.0.14+, CatchUpWorker.java).
     syncNativeCatchUp();
+    // Notification rattrapee alors que l'appli est ouverte (CatchUpWorker.java).
+    import("./native").then(({ EdpDevice }) => EdpDevice.addListener("pushCatchUp", (event) => {
+        window.dispatchEvent(new CustomEvent("edp-native-push", { detail: event }));
+    })).catch(() => {});
     try {
         const { PushNotifications } = await import("@capacitor/push-notifications");
         await PushNotifications.addListener("pushNotificationReceived", (notification) => {

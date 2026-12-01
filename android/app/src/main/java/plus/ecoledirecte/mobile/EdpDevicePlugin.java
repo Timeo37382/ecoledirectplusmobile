@@ -72,6 +72,31 @@ import java.util.Locale;
 )
 public class EdpDevicePlugin extends Plugin {
 
+    private static volatile EdpDevicePlugin instance;
+
+    @Override
+    public void load() {
+        instance = this;
+    }
+
+    /**
+     * Notification rattrapee alors que l'appli est a l'ecran : la page
+     * l'affiche facon Xbox (evenement "pushCatchUp"). false si la page n'est
+     * pas la (la notification systeme est alors affichee).
+     */
+    static boolean deliverToPage(String id, String title, String body, String url, String type) {
+        EdpDevicePlugin plugin = instance;
+        if (plugin == null || !MainActivity.isInForeground()) return false;
+        JSObject data = new JSObject();
+        data.put("tag", id);
+        data.put("title", title);
+        data.put("body", body);
+        data.put("url", url);
+        data.put("type", type == null || type.isEmpty() ? "test" : type);
+        plugin.notifyListeners("pushCatchUp", data);
+        return true;
+    }
+
     /** Ecrans "demarrage automatique" connus, par marque (le premier qui existe est ouvert). */
     private static final String[][] AUTOSTART_SCREENS = {
         // Xiaomi / Redmi / POCO (MIUI, HyperOS)

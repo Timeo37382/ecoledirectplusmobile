@@ -131,9 +131,11 @@ public class CatchUpWorker extends Worker {
                     JSONObject event = events.getJSONObject(index);
                     long at = event.optLong("at", 0);
                     newest = Math.max(newest, at);
-                    if (MainActivity.isInForeground()) {
-                        // Appli ouverte : elle a deja tout (et la page s'actualise).
-                        EdpNotifier.markDelivered(context, event.optString("id"));
+                    String id = event.optString("id");
+                    if (EdpNotifier.wasDelivered(context, id)) continue;
+                    // Appli ouverte : affichee dans la page (facon Xbox).
+                    if (EdpDevicePlugin.deliverToPage(id, event.optString("title"), event.optString("body"), event.optString("url"), event.optString("type"))) {
+                        EdpNotifier.markDelivered(context, id);
                         continue;
                     }
                     EdpNotifier.show(context, event.optString("id"), event.optString("title"), event.optString("body"), event.optString("url"));
