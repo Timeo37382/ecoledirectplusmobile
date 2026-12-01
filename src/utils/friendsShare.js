@@ -66,22 +66,53 @@ export function timetableForFriends(courses) {
  * subjects: [{ name, average, classAverage, min, max, count, coef }] }], current }
  * Moyennes seulement : jamais les notes une par une.
  */
-export function gradesForFriends(sortedGrades, activePeriod) {
+/**
+ * Moyenne de classe, min et max TELS QUE PUBLIES par EcoleDirecte (reponse
+ * brute des notes). EDP recalcule sinon une moyenne de classe a partir des
+ * devoirs : un chiffre que l'etablissement ne publie pas, a ne pas partager.
+ * { [codePeriode]: { classGeneral, subjects: { [code]: { classAverage, min, max } } } }
+ */
+export function publishedClassFigures(raw) {
+    const settings = raw?.parametrage ?? {};
+    const parse = (value, allowed) => {
+        if (allowed === false) return null;
+        const number = parseFloat(String(value ?? "").replace(",", "."));
+        return Number.isFinite(number) && number >= 0 && number <= 20 ? Math.round(number * 100) / 100 : null;
+    };
+    const figures = {};
+    for (const period of raw?.periodes ?? []) {
+        if (!period?.codePeriode) continue;
+        const subjects = {};
+        for (const discipline of period.ensembleMatieres?.disciplines ?? []) {
+            subjects[`${discipline.codeMatiere ?? ""}${discipline.codeSousMatiere ?? ""}`] = {
+                classAverage: parse(discipline.moyenneClasse, settings.moyenneClasse),
+                min: parse(discipline.moyenneMin, settings.moyenneMin),
+                max: parse(discipline.moyenneMax, settings.moyenneMax),
+            };
+        }
+        figures[period.codePeriode] = { classGeneral: parse(period.ensembleMatieres?.moyenneClasse, settings.moyenneClasse), subjects };
+    }
+    return figures;
+}
+
+export function gradesForFriends(sortedGrades, activePeriod, raw = null) {
     const entries = Object.entries(sortedGrades ?? {}).filter(([, period]) => period?.subjects);
     if (entries.length === 0) return null;
     const number = (value) => (typeof value === "number" && Number.isFinite(value) ? Math.round(value * 100) / 100 : null);
-    const periods = entries.map(([, period]) => ({
+    const published = publishedClassFigures(raw);
+    const periods = entries.map(([periodKey, period]) => ({
         name: String(period.name ?? ""),
         general: number(period.generalAverage),
-        classGeneral: number(period.classGeneralAverage),
-        subjects: Object.values(period.subjects)
-            .filter((subject) => !subject.isCategory && !String(subject.code ?? "").startsWith("category"))
-            .map((subject) => ({
+        // Sans la reponse brute, on ne sait pas si c'est publie : rien.
+        classGeneral: published[periodKey]?.classGeneral ?? null,
+        subjects: Object.entries(period.subjects)
+            .filter(([, subject]) => !subject.isCategory && !String(subject.code ?? "").startsWith("category"))
+            .map(([code, subject]) => ({
                 name: subject.name,
                 average: number(subject.average),
-                classAverage: number(subject.classAverage),
-                min: number(subject.minAverage),
-                max: number(subject.maxAverage),
+                classAverage: published[periodKey]?.subjects?.[code]?.classAverage ?? null,
+                min: published[periodKey]?.subjects?.[code]?.min ?? null,
+                max: published[periodKey]?.subjects?.[code]?.max ?? null,
                 count: Array.isArray(subject.grades) ? subject.grades.filter((grade) => grade?.isSignificant !== false).length : null,
                 coef: number(subject.coef),
             })),
@@ -160,11 +191,11 @@ export async function shareTimetableWithFriends(account, session, fetchTimetable
     await publish(account, session, "tests", testsFromCourses(upcoming), force);
 }
 
-export async function shareGradesWithFriends(account, session, sortedGrades, activePeriod, { force = false } = {}) {
+export async function shareGradesWithFriends(account, session, sortedGrades, activePeriod, { force = false, raw = null } = {}) {
     if (!canShare(account)) return;
     const share = knownShare(account.id);
     if (!share?.grades) return;
-    const grades = gradesForFriends(sortedGrades, activePeriod);
+    const grades = gradesForFriends(sortedGrades, activePeriod, raw);
     if (grades) await publish(account, session, "grades", grades, force);
 }
 

@@ -3561,6 +3561,7 @@ export default function App({ edpFetch }) {
         session: { token: tokenState, token2fa: token2faState, setToken: setTokenState },
         sortedGrades: userData?.[activeAccount]?.sortedGrades,
         activePeriod: userData?.[activeAccount]?.activePeriod,
+        rawGrades: grades?.[activeAccount],
     };
 
     // Page Amis ouverte ou partage modifie : on publie sans attendre.
@@ -3571,7 +3572,7 @@ export default function App({ edpFetch }) {
             const force = event.detail?.force === true;
             const { fetchTimetable: fetchNow, session, sortedGrades, activePeriod } = friendsShareRefs.current;
             shareTimetableWithFriends(account, session, ({ startDate, endDate }) => fetchNow({ startDate, endDate }), { force }).catch(() => {});
-            if (sortedGrades) shareGradesWithFriends(account, session, sortedGrades, activePeriod, { force }).catch(() => {});
+            if (sortedGrades) shareGradesWithFriends(account, session, sortedGrades, activePeriod, { force, raw: friendsShareRefs.current.rawGrades }).catch(() => {});
             registerFriendsDevice(account, session).catch(() => {});
         };
         window.addEventListener("edp-friends-share", onShareChange);
@@ -3624,7 +3625,7 @@ export default function App({ edpFetch }) {
     useEffect(() => {
         const account = accountsListState[activeAccount];
         if (!isLoggedIn || !account || !sortedGradesForFriends) return;
-        shareGradesWithFriends(account, friendsShareRefs.current.session, sortedGradesForFriends, activePeriodForFriends).catch(() => {});
+        shareGradesWithFriends(account, friendsShareRefs.current.session, sortedGradesForFriends, activePeriodForFriends, { raw: friendsShareRefs.current.rawGrades }).catch(() => {});
     }, [isLoggedIn, activeAccount, sortedGradesForFriends, activePeriodForFriends]);
 
     /* ################################ MODE HORS LIGNE ################################ */
