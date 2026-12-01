@@ -8,6 +8,7 @@ import { shareText } from "../../../utils/share";
 import Switch from "../../generic/UserInputs/Switch";
 import { Avatar } from "./Avatar";
 import DuelsCard, { DuelCreator } from "./Duels";
+import Leaderboard from "./Leaderboard";
 import FriendSheet from "./FriendSheet";
 import QrScanner from "./QrScanner";
 
@@ -321,8 +322,16 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                             onCancel={(id) => run("duel", () => client.duelCancel(id), "Duel annulé.").then(loadDuels)}
                         />
 
+                        {/* Classement des duels : mes amis et moi */}
+                        <Leaderboard
+                            order={2}
+                            profile={{ ...profile, points: duels.points ?? profile.points }}
+                            friends={data.friends}
+                            onOpen={(friend) => setOpenFriend(data.friends.find((item) => item.userId === friend.userId) ?? friend)}
+                        />
+
                         {/* Ajouter : code ou scan du QR */}
-                        <section className="fr-card" style={{ "--order": 2 }}>
+                        <section className="fr-card" style={{ "--order": 3 }}>
                             <h2 className="fr-card-title">Ajouter un ami</h2>
                             <form className="fr-add" onSubmit={sendRequest}>
                                 <button type="button" className="fr-scan-button" onClick={startScan} aria-label="Scanner le QR code d'un ami">
@@ -344,7 +353,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                         </section>
 
                         {/* Mon code */}
-                        <section className="fr-card fr-mycode" style={{ "--order": 3 }}>
+                        <section className="fr-card fr-mycode" style={{ "--order": 4 }}>
                             <h2 className="fr-card-title">Mon code ami</h2>
                             <button type="button" className="fr-code" onClick={() => setShowQr((value) => !value)} aria-expanded={showQr}>
                                 {formatFriendCode(profile.code)}
@@ -375,7 +384,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                         </section>
 
                         {/* Partage */}
-                        <section className="fr-card" style={{ "--order": 4 }}>
+                        <section className="fr-card" style={{ "--order": 5 }}>
                             <h2 className="fr-card-title">Ce que je partage</h2>
                             <div className="fr-switches">
                                 <Switch id="fr-share-timetable" label="Emploi du temps" checked={profile.share.timetable} onChange={(event) => setShare("timetable", event.target.checked)} disabled={busy === "share"} />
