@@ -27,16 +27,42 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Rattrapage des notifications : si le telephone etait hors ligne ou eteint
- * quand une notification est partie, elle peut se perdre en route. Des que le
- * reseau est la (et au plus toutes les 15 min, meme apres un redemarrage :
- * WorkManager s'en souvient), on demande au serveur celles des 3 derniers
- * jours et on affiche celles qui ne sont jamais arrivees.
+ * quand une notification est partie, elle peut se perdre en route. C'est le
+ * telephone qui redemande au serveur celles des 3 derniers jours, et affiche
+ * celles qui ne sont jamais arrivees :
+ * - une demande attend toujours "le reseau" : Android la lance des que la
+ *   connexion revient (puis la suivante est reprogrammee 5 min plus tard) ;
+ * - au demarrage du telephone (BootReceiver), des qu'internet est la ;
+ * - filet de securite : toutes les 15 min.
  */
 public class CatchUpWorker extends Worker {
 
     private static final String SERVER = "https://ecoledirectplusmobile.vercel.app";
     private static final String PERIODIC = "edp-catch-up";
     private static final String NOW = "edp-catch-up-now";
+    private static final String NEXT = "edp-catch-up-next";
+    private static final long NEXT_DELAY_MIN = 5;
+
+    private static Constraints online() {
+        return new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
+    }
+
+    /** Demande tout de suite (ou des que le reseau revient). */
+    static void runSoon(Context context) {
+        String endpoint = EdpNotifier.prefs(context).getString(ENDPOINT, "");
+        if (endpoint == null || endpoint.isEmpty()) return;
+        WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE,
+                new OneTimeWorkRequest.Builder(CatchUpWorker.class).setConstraints(online()).build());
+    }
+
+    /** Prochaine demande : dans 5 min, ou au retour du reseau si on est hors ligne a ce moment. */
+    private static void scheduleNext(Context context) {
+        WorkManager.getInstance(context).enqueueUniqueWork(NEXT, ExistingWorkPolicy.REPLACE,
+                new OneTimeWorkRequest.Builder(CatchUpWorker.class)
+                        .setConstraints(online())
+                        .setInitialDelay(NEXT_DELAY_MIN, TimeUnit.MINUTES)
+                        .build());
+    }
     static final String ENDPOINT = "endpoint";
     private static final String SINCE = "since";
 
@@ -51,6 +77,8 @@ public class CatchUpWorker extends Worker {
         if (endpoint == null || endpoint.isEmpty()) {
             prefs.edit().remove(ENDPOINT).apply();
             work.cancelUniqueWork(PERIODIC);
+            work.cancelUniqueWork(NEXT);
+            work.cancelUniqueWork(NOW);
             return;
         }
         SharedPreferences.Editor editor = prefs.edit().putString(ENDPOINT, endpoint);
@@ -58,11 +86,9 @@ public class CatchUpWorker extends Worker {
         if (!prefs.contains(SINCE)) editor.putLong(SINCE, System.currentTimeMillis());
         editor.apply();
 
-        Constraints online = new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
         work.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP,
-                new PeriodicWorkRequest.Builder(CatchUpWorker.class, 15, TimeUnit.MINUTES).setConstraints(online).build());
-        work.enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE,
-                new OneTimeWorkRequest.Builder(CatchUpWorker.class).setConstraints(online).build());
+                new PeriodicWorkRequest.Builder(CatchUpWorker.class, 15, TimeUnit.MINUTES).setConstraints(online()).build());
+        runSoon(context);
     }
 
     @NonNull
@@ -72,6 +98,8 @@ public class CatchUpWorker extends Worker {
         SharedPreferences prefs = EdpNotifier.prefs(context);
         String endpoint = prefs.getString(ENDPOINT, "");
         if (endpoint == null || endpoint.isEmpty()) return Result.success();
+        // Toujours une demande en attente du reseau : rattrapage des la reconnexion.
+        scheduleNext(context);
         long since = prefs.getLong(SINCE, System.currentTimeMillis());
         try {
             JSONObject request = new JSONObject();
