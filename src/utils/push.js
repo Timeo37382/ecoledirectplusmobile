@@ -24,6 +24,7 @@ function nativeSubscription() {
         toJSON: () => ({ endpoint }),
         unsubscribe: async () => {
             globalThis.localStorage?.removeItem(NATIVE_ENDPOINT_KEY);
+            syncNativeCatchUp();
             try {
                 const { PushNotifications } = await import("@capacitor/push-notifications");
                 await PushNotifications.unregister();
@@ -61,11 +62,21 @@ async function nativePushToken() {
  * "edp-native-push", voir App.jsx) ; toucher une notification -> ouvre la
  * bonne page. A appeler une fois au demarrage.
  */
+/** Donne a la partie native l'adresse d'abonnement (vide = plus de rattrapage). */
+function syncNativeCatchUp() {
+    const endpoint = globalThis.localStorage?.getItem(NATIVE_ENDPOINT_KEY) ?? "";
+    import("./native").then(({ EdpDevice }) => EdpDevice.setPushEndpoint({ endpoint })).catch(() => {});
+}
+
 export async function initNativePush() {
     if (!isNative()) return;
+    // Rattrapage des notifications perdues (APK 1.0.14+, CatchUpWorker.java).
+    syncNativeCatchUp();
     try {
         const { PushNotifications } = await import("@capacitor/push-notifications");
         await PushNotifications.addListener("pushNotificationReceived", (notification) => {
+            // Appli en arriere-plan : c'est l'appli native qui l'affiche.
+            if (document.visibilityState === "hidden") return;
             window.dispatchEvent(new CustomEvent("edp-native-push", {
                 detail: { title: notification.title, body: notification.body, ...(notification.data ?? {}) },
             }));
@@ -222,6 +233,7 @@ async function subscribeNativePush({ credentials, account, accountIndex, types }
     });
     localStorage.setItem(NATIVE_ENDPOINT_KEY, endpoint);
     localStorage.setItem(PUSH_ACCOUNT_KEY, String(account.id));
+    syncNativeCatchUp();
 }
 
 /**

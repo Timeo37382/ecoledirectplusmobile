@@ -44,6 +44,18 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+        <!-- Messages Firebase : notre service (affichage + rattrapage) a la place
+             de celui de Capacitor, qu'il prolonge. -->
+        <service
+            android:name="com.capacitorjs.plugins.pushnotifications.MessagingService"
+            tools:node="remove" />
+        <service
+            android:name=".EdpMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
         <!-- Notifications Firebase : petite icone et couleur d'accent. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"

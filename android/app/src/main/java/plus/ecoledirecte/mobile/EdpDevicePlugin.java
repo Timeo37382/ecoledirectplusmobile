@@ -189,6 +189,14 @@ public class EdpDevicePlugin extends Plugin {
         resolve(call, openAppDetails() ? "app" : "none");
     }
 
+    /* ---------- Rattrapage des notifications (CatchUpWorker) ---------- */
+
+    @PluginMethod
+    public void setPushEndpoint(PluginCall call) {
+        CatchUpWorker.configure(getContext(), call.getString("endpoint", ""));
+        call.resolve();
+    }
+
     /* ---------- Partage et copie (absents de la WebView) ---------- */
 
     @PluginMethod

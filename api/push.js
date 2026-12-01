@@ -75,6 +75,11 @@ const CHECK_LOG_LENGTH = 100;
 // Notification refusee par le service push (hors abonnement expire) :
 // reessayee aux verifications suivantes pendant 24 h au plus.
 const PENDING_MAX_AGE_MS = 86_400_000;
+// Boite de rattrapage : notifications des 3 derniers jours, relues par l'appli
+// Android quand le telephone revient en ligne (hors ligne, redemarrage...).
+const INBOX_MAX = 40;
+const INBOX_TTL_S = 3 * 86_400;
+const INBOX_LIMIT = { limit: 30, windowS: 10 * 60 };
 const PENDING_MAX = 20;
 // Deux verifications completes ne peuvent pas etre plus rapprochees que ca,
 // meme si quelqu'un appelle l'adresse en boucle.
@@ -350,7 +355,7 @@ async function fcmAccessToken(account) {
     return fcmAccess.token;
 }
 
-async function sendFcm(token, payload) {
+async function sendFcm(token, payload, dataOnly = false) {
     const account = fcmServiceAccount();
     if (!account) return "failed-fcm-config";
     try {
@@ -359,7 +364,13 @@ async function sendFcm(token, payload) {
         for (const [name, value] of Object.entries({ url: payload.url, tag: payload.tag, type: payload.type, path: payload.path, title: payload.title, body: payload.body })) {
             if (value !== undefined && value !== null) data[name] = String(value);
         }
-        const message = {
+        // Appli 1.0.14+ : message "donnees seules", affiche par l'appli elle-meme
+        // (elle sait alors lesquelles sont arrivees, pour le rattrapage).
+        const message = dataOnly ? {
+            token,
+            data: { ...data, title: data.title ?? "EDP Mobile", body: data.body ?? "" },
+            android: { priority: "HIGH", ttl: "259200s" },
+        } : {
             token,
             data,
             notification: { title: payload.title || "EDP Mobile", body: payload.body || "" },
@@ -392,9 +403,9 @@ async function sendFcm(token, payload) {
 }
 
 /** "sent", "gone" (abonnement expire, a supprimer) ou "failed-<code>". */
-async function sendPush(subscription, payload) {
+async function sendPush(subscription, payload, { dataOnly = false } = {}) {
     if (isFcmEndpoint(subscription?.endpoint)) {
-        return sendFcm(subscription.endpoint.slice(FCM_PREFIX.length), payload);
+        return sendFcm(subscription.endpoint.slice(FCM_PREFIX.length), payload, dataOnly);
     }
     try {
         await webpush.sendNotification(subscription, JSON.stringify(payload), { TTL: 12 * 3600, urgency: "high" });
@@ -402,6 +413,40 @@ async function sendPush(subscription, payload) {
     } catch (error) {
         if (error?.statusCode === 404 || error?.statusCode === 410) return "gone";
         return `failed-${error?.statusCode ?? "network"}`;
+    }
+}
+
+/* ---------- Boite de rattrapage ---------- */
+
+const inboxKey = (redisKey) => `${redisKey}:inbox`;
+const dataOnlyKey = (redisKey) => `${redisKey}:dataonly`;
+
+/** Garde la notification (chiffree) pour que l'appli puisse la rattraper. */
+async function rememberPush(config, key, redisKey, payload) {
+    if (!redisKey) return;
+    try {
+        const entry = encrypt({
+            id: String(payload.tag || `edp-${Date.now()}`),
+            title: payload.title ?? "",
+            body: payload.body ?? "",
+            url: payload.url ?? "/",
+            type: payload.type ?? "",
+            at: Date.now(),
+        }, key);
+        await redis(config, ["LPUSH", inboxKey(redisKey), entry]);
+        await redis(config, ["LTRIM", inboxKey(redisKey), "0", String(INBOX_MAX - 1)]);
+        await redis(config, ["EXPIRE", inboxKey(redisKey), String(INBOX_TTL_S)]);
+    } catch {
+        // la boite est un secours : jamais bloquante
+    }
+}
+
+async function wantsDataOnly(config, redisKey) {
+    if (!redisKey) return false;
+    try {
+        return (await redis(config, ["GET", dataOnlyKey(redisKey)])) === "1";
+    } catch {
+        return false;
     }
 }
 
@@ -416,13 +461,19 @@ async function push(subscription, payload) {
  * pour etre retentes a la verification suivante.
  * @returns { gone, failed: evenements non envoyes, error }
  */
-async function pushEvents(record, events) {
+async function pushEvents(record, events, store = null) {
     const urlFor = (path) => `/app/${record.accountIndex ?? 0}/${path}`;
+    const dataOnly = store ? await wantsDataOnly(store.config, store.redisKey) : false;
+    if (store) {
+        for (const event of events) {
+            await rememberPush(store.config, store.key, store.redisKey, { title: event.title, body: event.body, tag: event.id, url: urlFor(event.path), type: event.type });
+        }
+    }
     if (events.length <= MAX_SEPARATE_PUSHES) {
         const failed = [];
         let error = null;
         for (const event of events) {
-            const result = await sendPush(record.subscription, { title: event.title, body: event.body, tag: event.id, url: urlFor(event.path), type: event.type, path: event.path });
+            const result = await sendPush(record.subscription, { title: event.title, body: event.body, tag: event.id, url: urlFor(event.path), type: event.type, path: event.path }, { dataOnly });
             if (result === "gone") return { gone: true, failed: [], error: null };
             if (result !== "sent") {
                 failed.push(event);
@@ -438,7 +489,7 @@ async function pushEvents(record, events) {
         url: urlFor("dashboard"),
         type: "summary",
         path: "dashboard",
-    });
+    }, { dataOnly });
     if (result === "gone") return { gone: true, failed: [], error: null };
     return result === "sent" ? { gone: false, failed: [], error: null } : { gone: false, failed: events, error: result };
 }
@@ -535,7 +586,7 @@ async function checkSubscriber(config, key, redisKey, run = null) {
 
     let outcome = `ok-${events.length}`;
     if (events.length > 0) {
-        const sent = await pushEvents(record, events);
+        const sent = await pushEvents(record, events, { config, key, redisKey });
         if (sent.gone) {
             await redis(config, ["DEL", redisKey]);
             await redis(config, ["SREM", SUBSCRIBERS_SET, redisKey]);
@@ -650,7 +701,9 @@ export async function notifySubscriber(redisKey, payloadFor) {
     const record = await readRecord(config, key, redisKey);
     if (!record?.subscription) return "missing";
     if (!isFcmEndpoint(record.subscription.endpoint) && !setupWebPush()) return "failed-config";
-    return sendPush(record.subscription, payloadFor(record));
+    const payload = payloadFor(record);
+    await rememberPush(config, key, redisKey, payload);
+    return sendPush(record.subscription, payload, { dataOnly: await wantsDataOnly(config, redisKey) });
 }
 
 export default async function handler(req, res) {
@@ -898,6 +951,37 @@ export default async function handler(req, res) {
             return res.status(200).json({ code: 200 });
         }
 
+        if (action === "inbox") {
+            // Rattrapage (appli Android) : l'adresse d'abonnement est secrete,
+            // la connaitre prouve qu'on est l'appareil abonne.
+            const endpoint = String(body?.endpoint ?? "");
+            if (!validEndpoint(endpoint)) {
+                return res.status(400).json({ code: 400, message: "Demande incomplète." });
+            }
+            const redisKey = subscriberKey(endpoint);
+            if (await isRateLimited(redis, config, "push-inbox", redisKey, INBOX_LIMIT.limit, INBOX_LIMIT.windowS)) {
+                return res.status(429).json({ code: 429, message: "Trop de demandes." });
+            }
+            if (!(await redis(config, ["GET", redisKey]))) {
+                return res.status(404).json({ code: 404, message: "Cet appareil n'est pas abonné." });
+            }
+            // Cette appli affiche elle-meme les notifications (messages "donnees seules").
+            if (body?.dataOnly === true && isFcmEndpoint(endpoint)) {
+                await redis(config, ["SET", dataOnlyKey(redisKey), "1", "EX", String(30 * 86_400)]);
+            }
+            const since = Number.isFinite(body?.since) ? body.since : 0;
+            const stored = (await redis(config, ["LRANGE", inboxKey(redisKey), "0", String(INBOX_MAX - 1)])) ?? [];
+            const events = stored.flatMap((entry) => {
+                try {
+                    const event = decrypt(entry, key);
+                    return event.at > since && Date.now() - event.at < INBOX_TTL_S * 1000 ? [event] : [];
+                } catch {
+                    return [];
+                }
+            }).sort((a, b) => a.at - b.at);
+            return res.status(200).json({ code: 200, events, now: Date.now() });
+        }
+
         if (action === "update" || action === "unsubscribe") {
             const endpoint = body?.endpoint;
             if (!validEndpoint(endpoint)) {
@@ -906,6 +990,8 @@ export default async function handler(req, res) {
             const redisKey = subscriberKey(endpoint);
             if (action === "unsubscribe") {
                 await redis(config, ["DEL", redisKey]);
+                await redis(config, ["DEL", inboxKey(redisKey)]);
+                await redis(config, ["DEL", dataOnlyKey(redisKey)]);
                 await redis(config, ["SREM", SUBSCRIBERS_SET, redisKey]);
                 return res.status(200).json({ code: 200 });
             }

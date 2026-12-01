@@ -22,7 +22,7 @@ import {
 } from "../api/_lib/security.js";
 import proxyHandler from "../api/proxy.js";
 import photoHandler, { isAllowedPhotoUrl } from "../api/photo.js";
-import pushHandler, { pausedRecord } from "../api/push.js";
+import pushHandler, { notifySubscriber, pausedRecord, pushSubscriberKey } from "../api/push.js";
 import { unsubscribePush } from "../src/utils/push.js";
 
 /* ---------- Faux environnement ---------- */
@@ -55,6 +55,9 @@ function makeRedis() {
                 case "SADD": { const s = sets.get(args[0]) ?? new Set(); s.add(args[1]); sets.set(args[0], s); return 1; }
                 case "SREM": { sets.get(args[0])?.delete(args[1]); return 1; }
                 case "SMEMBERS": return [...(sets.get(args[0]) ?? [])];
+                case "LPUSH": { const list = data.get(args[0]) ?? []; list.unshift(...args.slice(1)); data.set(args[0], list); return list.length; }
+                case "LTRIM": { const list = data.get(args[0]) ?? []; data.set(args[0], list.slice(Number(args[1]), Number(args[2]) + 1)); return "OK"; }
+                case "LRANGE": return (data.get(args[0]) ?? []).slice(Number(args[1]), Number(args[2]) + 1);
                 default: throw new Error(`commande inattendue ${cmd}`);
             }
         },
@@ -398,6 +401,37 @@ describe("notifications /edp-push", () => {
         assert.equal(res.statusCode, 200);
         assert.equal(redisDb.data.has(subKey), false);
         assert.equal(redisDb.sets.get("edp:push:subscribers").size, 0);
+    });
+
+    test("boite de rattrapage : la notification se relit apres coup", async () => {
+        configurePush();
+        const { createCipheriv } = await import("node:crypto");
+        const key = Buffer.from(process.env.PUSH_ENCRYPTION_KEY, "base64");
+        const iv = randomBytes(12);
+        const cipher = createCipheriv("aes-256-gcm", key, iv);
+        const endpoint = "fcm:jeton-de-test-firebase-123456";
+        const record = { subscription: { endpoint }, status: "active", accountId: "1", accountIndex: 0 };
+        const data = Buffer.concat([cipher.update(JSON.stringify(record), "utf8"), cipher.final()]);
+        const redisKey = pushSubscriberKey(endpoint);
+        redisDb.data.set(redisKey, [iv, cipher.getAuthTag(), data].map((p) => p.toString("base64")).join("."));
+
+        // envoi (FCM non configure ici : l'envoi echoue, mais la notification est gardee)
+        await notifySubscriber(redisKey, () => ({ title: "Nouvelle note", body: "Maths : 15/20", tag: "grade-1", url: "/app/0/grades", type: "grade" }));
+        assert.doesNotMatch(JSON.stringify(redisDb.data.get(`${redisKey}:inbox`)), /Maths/);
+
+        let res = fakeRes();
+        await pushHandler(fakeReq({ method: "POST", query: { action: "inbox" }, body: { endpoint, since: 0, dataOnly: true } }), res);
+        assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+        assert.deepEqual(res.body.events.map((event) => [event.id, event.title, event.url]), [["grade-1", "Nouvelle note", "/app/0/grades"]]);
+        assert.equal(redisDb.data.get(`${redisKey}:dataonly`), "1");
+
+        res = fakeRes();
+        await pushHandler(fakeReq({ method: "POST", query: { action: "inbox" }, body: { endpoint, since: res.body?.now ?? Date.now() + 1 } }), res);
+        assert.equal(res.body.events.length, 0);
+
+        res = fakeRes();
+        await pushHandler(fakeReq({ method: "POST", query: { action: "inbox" }, body: { endpoint: "fcm:jeton-inconnu-firebase-654321" } }), res);
+        assert.equal(res.statusCode, 404);
     });
 
     test("abonnement en pause depuis plus de 30 jours : supprime", async () => {

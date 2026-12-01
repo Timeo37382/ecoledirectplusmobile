@@ -3,6 +3,7 @@ package plus.ecoledirecte.mobile;
 import android.Manifest;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.content.Intent;
 import android.os.Build;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
@@ -20,6 +21,13 @@ public class MainActivity extends BridgeActivity {
     /** Canal des notifications de nouveautes (meme id que dans AndroidManifest.xml et api/push.js). */
     public static final String CHANNEL_ID = "edp-nouveautes";
 
+    /** Appli a l'ecran : les notifications s'affichent dans la page (facon Xbox). */
+    private static volatile boolean foreground = false;
+
+    public static boolean isInForeground() {
+        return foreground;
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         // Raccourcis vers les reglages du telephone (EdpDevicePlugin.java).
@@ -31,10 +39,37 @@ public class MainActivity extends BridgeActivity {
         // sert de filet si jamais il ne l'etait pas encore.
         setupWebView();
         createNotificationChannel();
+        // Ouverte depuis une notification affichee par l'appli : bonne page.
+        String url = notificationUrl(getIntent());
+        if (url != null && savedInstanceState == null && getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().loadUrl("https://ecoledirectplusmobile.vercel.app" + url);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String url = notificationUrl(intent);
+        if (url != null && getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().evaluateJavascript(
+                    "window.history.pushState({}, '', '" + url + "');window.dispatchEvent(new PopStateEvent('popstate'));", null);
+        }
+    }
+
+    private static String notificationUrl(Intent intent) {
+        String url = intent == null ? null : intent.getStringExtra(EdpNotifier.EXTRA_URL);
+        return url == null ? null : EdpNotifier.safeUrl(url);
+    }
+
+    @Override
+    public void onPause() {
+        foreground = false;
+        super.onPause();
     }
 
     @Override
     public void onResume() {
+        foreground = true;
         super.onResume();
         // Deuxieme garde-fou : si le Bridge n'etait pas encore pret dans onCreate,
         // on repose le WebChromeClient au retour de l'appli en avant-plan.
