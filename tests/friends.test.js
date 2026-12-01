@@ -276,6 +276,19 @@ describe("amis : partage", () => {
         assert.equal(res.statusCode, 404);
     });
 
+    test("moyennes de tous mes amis : seulement ceux qui les partagent", async () => {
+        const { a, b } = await friendsPair();
+        const grades = { periods: [{ name: "T1", general: 14, subjects: [{ name: "Maths", average: 15 }] }], current: 0 };
+        await call("settings", { headers: { "x-edp-friends": a.session }, body: { share: { timetable: true, grades: true } } });
+        await call("publish", { headers: { "x-edp-friends": a.session }, body: { grades } });
+        const seen = await call("friends-grades", { method: "GET", headers: { "x-edp-friends": b.session } });
+        assert.deepEqual(seen.payload.friends.map((f) => [f.name, f.grades.periods[0].subjects[0].average]), [["Tim C.", 15]]);
+        // A arrete de partager : plus rien
+        await call("settings", { headers: { "x-edp-friends": a.session }, body: { share: { timetable: true, grades: false } } });
+        const after = await call("friends-grades", { method: "GET", headers: { "x-edp-friends": b.session } });
+        assert.equal(after.payload.friends.length, 0);
+    });
+
     test("un inconnu ne peut pas lire l'apercu", async () => {
         const a = await register("1001", "Tim C.");
         const b = await register("1002", "Léa M.");

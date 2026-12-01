@@ -1,0 +1,121 @@
+/* Moyennes des amis dans la fiche d'une matiere (SubjectFriends.jsx). */
+
+.mgr-friends {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0 0 6px;
+    padding: 0;
+}
+
+.mgr-friend {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px 11px 8px;
+    border-radius: 12px;
+    background: rgb(var(--background-color-0), .4);
+    overflow: hidden;
+    animation: mgr-friend-in .45s var(--timing-function-spring-effect) backwards;
+    animation-delay: calc(150ms + var(--order, 0) * 55ms);
+}
+
+.mgr-friend.me {
+    background: color-mix(in srgb, var(--subject-color, rgb(var(--border-color-0))) 18%, transparent);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--subject-color, rgb(var(--border-color-0))) 60%, transparent);
+}
+
+.mgr-friend-rank {
+    flex: 0 0 18px;
+    font-size: var(--font-size-13);
+    font-weight: var(--font-weight-extra-bold);
+    color: rgb(var(--text-color-alt));
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.mgr-friend .fr-avatar {
+    flex: 0 0 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: linear-gradient(135deg, hsl(var(--avatar-hue, 230) 85% 82%), hsl(calc(var(--avatar-hue, 230) + 35) 80% 76%));
+    color: #1e1e3a;
+    font-size: var(--font-size-12);
+    font-weight: var(--font-weight-extra-bold);
+}
+
+.mgr-friend-name {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--font-size-15);
+    font-weight: var(--font-weight-semi-bold);
+    color: rgb(var(--text-color-main));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mgr-friend-average {
+    font-size: var(--font-size-16);
+    font-weight: var(--font-weight-extra-bold);
+    color: rgb(var(--text-color-main));
+    font-variant-numeric: tabular-nums;
+}
+
+.mgr-friend-average.good {
+    color: rgb(var(--border-color-success));
+}
+
+.mgr-friend-average.low {
+    color: rgb(var(--text-color-soft-error-alt));
+}
+
+.mgr-friend-gap {
+    min-width: 42px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgb(var(--background-color-2));
+    color: rgb(var(--text-color-alt));
+    font-size: var(--font-size-12);
+    font-weight: var(--font-weight-extra-bold);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.mgr-friend-gap.above {
+    background: rgba(var(--border-color-success), .16);
+    color: rgb(var(--border-color-success));
+}
+
+.mgr-friend-gap.below {
+    background: rgba(var(--text-color-soft-error-alt), .14);
+    color: rgb(var(--text-color-soft-error-alt));
+}
+
+/* Barre : moyenne sur 20. */
+.mgr-friend-bar {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 4px;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--subject-color, rgb(var(--border-color-0)));
+    opacity: .75;
+    transform-origin: left;
+    scale: var(--share) 1;
+    animation: mgr-friend-bar .8s var(--timing-function-spring-effect) backwards;
+    animation-delay: calc(300ms + var(--order, 0) * 55ms);
+}
+
+@keyframes mgr-friend-in {
+    from { opacity: 0; translate: 0 10px; }
+}
+
+@keyframes mgr-friend-bar {
+    from { scale: 0 1; }
+}

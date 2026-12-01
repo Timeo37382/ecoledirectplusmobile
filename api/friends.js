@@ -34,6 +34,8 @@
  *   Chacun estime SA note ; quand les notes sont la : le plus proche de son
  *   estimation gagne DUEL_POINTS.closest, la meilleure note DUEL_POINTS.best.
  *
+ *   GET  ?action=friends-grades             moyennes de tous mes amis qui les partagent
+ *        (fiche d'une matiere dans les Notes)
  *   GET  ?action=friend&userId=X            ce que cet ami partage (amis seulement),
  *        avec nos cours en commun marques
  *   POST ?action=delete                     supprime le profil et ses liens
@@ -684,6 +686,18 @@ export default async function handler(req, res) {
 
         if (action === "me") {
             return res.status(200).json({ code: 200, ...(await mePayload(config, me.id, me.user)) });
+        }
+
+        if (action === "friends-grades") {
+            const ids = (await redisCommand(config, ["SMEMBERS", keys.friends(me.id)])) ?? [];
+            const list = [];
+            for (const id of ids.slice(0, MAX_FRIENDS)) {
+                const friend = await readUser(config, id);
+                if (!friend || !shareOf(friend).grades) continue;
+                const snapshot = await readSnapshot(config, id);
+                if (snapshot.grades) list.push({ ...publicProfile(id, friend), grades: snapshot.grades.data, at: snapshot.grades.at });
+            }
+            return res.status(200).json({ code: 200, friends: list });
         }
 
         if (action === "duels") {

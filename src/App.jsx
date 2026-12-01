@@ -1043,6 +1043,8 @@ export default function App({ edpFetch }) {
                     newPeriod.MTname = period.ensembleMatieres.nomPP;
                     newPeriod.MTapreciation = period.ensembleMatieres.appreciationPP;
                     newPeriod.classGeneralAverage = period.ensembleMatieres.moyenneClasse;
+                    // Moyenne generale de la classe telle que publiee (sinon "N/A").
+                    newPeriod.publishedClassGeneral = safeParseFloat(period.ensembleMatieres.moyenneClasse);
                     newPeriod.subjects = {};
                     let i = 0;
                     for (let matiere of period.ensembleMatieres.disciplines) {
@@ -1064,6 +1066,8 @@ export default function App({ edpFetch }) {
                             newSubject.name = matiere.discipline.replace(". ", ".").replace(".", ". ");
                         }
                         newSubject.classAverage = safeParseFloat(matiere.moyenneClasse);
+                        // Moyenne de classe de la matiere telle que publiee (sinon "N/A").
+                        newSubject.publishedClassAverage = newSubject.classAverage;
                         newSubject.minAverage = safeParseFloat(matiere.moyenneMin);
                         newSubject.maxAverage = safeParseFloat(matiere.moyenneMax);
                         newSubject.coef = matiere.coef;
@@ -1352,6 +1356,24 @@ export default function App({ edpFetch }) {
         // Moyenne de classe non publiee par l'etablissement : on n'en affiche
         // aucune. Sans ca, EDP recalculait une moyenne de classe a partir de
         // celles de quelques devoirs (chiffre que le lycee ne publie pas).
+        // Meme si l'etablissement publie les moyennes de classe des devoirs, une
+        // moyenne de classe de matiere (ou generale) qu'il ne publie pas n'est
+        // pas affichee : EDP l'aurait inventee a partir des devoirs.
+        for (const period in periods) {
+            if (periods[period].publishedClassGeneral === undefined || periods[period].publishedClassGeneral === "N/A") {
+                periods[period].classGeneralAverage = "N/A";
+                if (classGeneralAverageHistory[period]) {
+                    classGeneralAverageHistory[period] = { classGeneralAverages: [], dates: [] };
+                }
+            }
+            for (const subject in periods[period].subjects) {
+                const currentSubject = periods[period].subjects[subject];
+                if (currentSubject.publishedClassAverage === undefined || currentSubject.publishedClassAverage === "N/A") {
+                    currentSubject.classAverage = "N/A";
+                }
+            }
+        }
+
         if (settings.moyenneClasse === false) {
             for (const period in periods) {
                 periods[period].classGeneralAverage = "N/A";

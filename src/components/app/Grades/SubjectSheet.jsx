@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { AppContext } from "../../../App";
 import { decodeBase64 } from "../../../utils/utils";
 import Grade from "./Grade";
+import SubjectFriends from "./SubjectFriends";
 
 /**
  * Fenetre d'une matiere (toucher son nom dans les Notes, ancre #<id>) :
@@ -97,7 +98,7 @@ function SubjectChart({ steps, classAverage, scale }) {
     );
 }
 
-export default function SubjectSheet({ subject, scale, accent }) {
+export default function SubjectSheet({ subject, scale, accent, periodName }) {
     const { useUserSettings } = useContext(AppContext);
     const settings = useUserSettings();
     const navigate = useNavigate();
@@ -172,6 +173,8 @@ export default function SubjectSheet({ subject, scale, accent }) {
                             ))}
                         </dl>
                     )}
+
+                    <SubjectFriends subjectName={subject.name} periodName={periodName} mine={average} scale={scale} />
 
                     <h3 className="mgr-sheet-heading">Évolution</h3>
                     <SubjectChart steps={steps} classAverage={classAverage} scale={scale} />

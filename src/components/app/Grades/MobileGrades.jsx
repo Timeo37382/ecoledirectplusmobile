@@ -196,7 +196,7 @@ export default function MobileGrades({ sortedGrades, selectedPeriod, setSelected
                     </section>
                 );
             })}
-            {openSubject && <SubjectSheet key={openSubject.id} subject={openSubject} scale={scale} accent={accentOf(openSubject)} />}
+            {openSubject && <SubjectSheet key={openSubject.id} subject={openSubject} scale={scale} accent={accentOf(openSubject)} periodName={period?.name} />}
         </div>
     );
 }
