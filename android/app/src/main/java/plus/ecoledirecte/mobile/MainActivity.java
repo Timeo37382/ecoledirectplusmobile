@@ -8,11 +8,18 @@ import android.os.Build;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.webkit.PermissionRequest;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
 
 import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
+import com.getcapacitor.BridgeWebViewClient;
 
 import java.util.Arrays;
 
@@ -41,6 +48,14 @@ public class MainActivity extends BridgeActivity {
         createNotificationChannel();
         // Rattrapage des notifications perdues (sans attendre la page).
         CatchUpWorker.ensure(this);
+        // Mode hors ligne : copie du site gardee dans le telephone (WebMirror).
+        setupOfflineMirror();
+        WebMirror.syncInBackground(this);
+        // Lancement sans reseau : la page part tout de suite de la copie.
+        if (!WebMirror.isOnline(this) && WebMirror.isReady(this) && savedInstanceState == null
+                && getBridge() != null && getBridge().getWebView() != null && notificationUrl(getIntent()) == null) {
+            getBridge().getWebView().loadUrl("https://" + WebMirror.HOST + "/");
+        }
         // Ouverte depuis une notification affichee par l'appli : bonne page.
         String url = notificationUrl(getIntent());
         if (url != null && savedInstanceState == null && getBridge() != null && getBridge().getWebView() != null) {
@@ -57,6 +72,48 @@ public class MainActivity extends BridgeActivity {
                     "window.history.pushState({}, '', '" + url + "');window.dispatchEvent(new PopStateEvent('popstate'));", null);
         }
     }
+
+    /**
+     * Sans reseau (ou si le site ne repond pas), la page et ses fichiers sont
+     * servis depuis la copie gardee, a l'adresse du site (WebMirror.java).
+     */
+    private void setupOfflineMirror() {
+        if (getBridge() == null || getBridge().getWebView() == null) return;
+        getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                WebResourceResponse offline = WebMirror.serve(MainActivity.this, request);
+                return offline != null ? offline : super.shouldInterceptRequest(view, request);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                // Site injoignable : on recharge la meme adresse depuis la copie.
+                if (request.isForMainFrame() && WebMirror.HOST.equalsIgnoreCase(request.getUrl().getHost())
+                        && WebMirror.isReady(MainActivity.this) && !mirrorRetried) {
+                    mirrorRetried = true;
+                    WebMirror.force();
+                    view.loadUrl(request.getUrl().toString());
+                    return;
+                }
+                super.onReceivedError(view, request, error);
+            }
+        });
+        // Fichiers demandes par le service worker du site : meme principe.
+        try {
+            ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+                    WebResourceResponse offline = WebMirror.serve(MainActivity.this, request);
+                    return offline != null ? offline : getBridge().getLocalServer().shouldInterceptRequest(request);
+                }
+            });
+        } catch (Exception ignored) {
+            // pas de service worker sur cette WebView
+        }
+    }
+
+    private boolean mirrorRetried = false;
 
     private static String notificationUrl(Intent intent) {
         String url = intent == null ? null : intent.getStringExtra(EdpNotifier.EXTRA_URL);
