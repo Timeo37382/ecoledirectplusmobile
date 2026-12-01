@@ -837,14 +837,18 @@ export default async function handler(req, res) {
                             lastCheck: record.lastCheck ? new Date(record.lastCheck).toISOString() : null,
                             status: record.status ?? null,
                         });
-                        const alive = await push(record.subscription, {
+                        // Comme une vraie notification : gardee pour le rattrapage,
+                        // id unique (l'appli ne montre jamais deux fois le meme).
+                        const payload = {
                             title: "Notification de test",
                             body: "Les notifications EDP marchent, même appli fermée.",
-                            tag: "edp-broadcast-test",
+                            tag: `edp-broadcast-test-${Date.now()}`,
                             type: "test",
                             url: `/app/${record.accountIndex ?? 0}/dashboard`,
-                        });
-                        outcome = alive ? "sent" : "gone";
+                        };
+                        await rememberPush(config, key, redisKey, payload);
+                        const result = await sendPush(record.subscription, payload, { dataOnly: await wantsDataOnly(config, redisKey) });
+                        outcome = result === "gone" ? "gone" : result;
                     }
                 } catch (error) {
                     outcome = `error-${safeErrorCode(error)}`;
@@ -936,13 +940,15 @@ export default async function handler(req, res) {
             if (allowed !== "OK") {
                 return res.status(429).json({ code: 429, message: "Attends quelques secondes avant de réessayer." });
             }
-            const alive = await push(record.subscription, {
+            const payload = {
                 title: "Notification de test",
                 body: "Ça marche : tu recevras les nouveautés même appli fermée.",
-                tag: "edp-self-test",
+                tag: `edp-self-test-${Date.now()}`,
                 type: "test",
                 url: `/app/${record.accountIndex ?? 0}/dashboard`,
-            });
+            };
+            await rememberPush(config, key, redisKey, payload);
+            const alive = (await sendPush(record.subscription, payload, { dataOnly: await wantsDataOnly(config, redisKey) })) !== "gone";
             if (!alive) {
                 await redis(config, ["DEL", redisKey]);
                 await redis(config, ["SREM", SUBSCRIBERS_SET, redisKey]);
