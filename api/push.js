@@ -139,19 +139,19 @@ function subscriberKey(endpoint) {
 
 /* ---------- Chiffrement ---------- */
 
-function encryptionKey() {
+export function encryptionKey() {
     const key = Buffer.from(process.env.PUSH_ENCRYPTION_KEY ?? "", "base64");
     return key.length === 32 ? key : null;
 }
 
-function encrypt(value, key) {
+export function encrypt(value, key) {
     const iv = randomBytes(12);
     const cipher = createCipheriv("aes-256-gcm", key, iv);
     const data = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()]);
     return [iv, cipher.getAuthTag(), data].map((part) => part.toString("base64")).join(".");
 }
 
-function decrypt(payload, key) {
+export function decrypt(payload, key) {
     const [iv, tag, data] = String(payload).split(".").map((part) => Buffer.from(part, "base64"));
     const decipher = createDecipheriv("aes-256-gcm", key, iv);
     decipher.setAuthTag(tag);

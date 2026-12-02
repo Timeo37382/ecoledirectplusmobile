@@ -25,6 +25,7 @@ import { initNativePush, isServerPushActiveFor, kickServerCheckIfStale } from ".
 import { syncNativeNotificationPermission } from "./utils/notifications";
 import { rememberDefaultSubjectColors } from "./utils/subjectColors";
 import { clearOfflineCache } from "./utils/offlineCache";
+import { clearSettingsSync, queueSettingChange, SETTINGS_CHANGED_EVENT, syncAccountSettings, SYNCED_SETTINGS } from "./utils/settingsSync";
 import { reportDuelGrades, shareUpcomingTests } from "./utils/duels";
 import { registerFriendsDevice, shareGradesWithFriends, shareTimetableWithFriends } from "./utils/friendsShare";
 import { apiRoot, bodyContentType, isProxyTransport, setTransport, TRANSPORT, SESSION_IDENTITY, SESSION_IDENTITY_HEADER, MOBILE_API_VERSION, setSessionIdentity } from "./utils/api";
@@ -363,7 +364,7 @@ function initSettings(accountList) {
                 values: ["light", "auto", "dark"]
             },
             displayMode: {
-                value: getSetting("displfayMode", i),
+                value: getSetting("displayMode", i),
                 values: ["quality", "balanced", "performance"]
             },
             selectedChart: {
@@ -609,6 +610,17 @@ export default function App({ edpFetch }) {
         if (shareSettings) {
             syncSettings();
         }
+        // Reglage du compte : envoye aux autres appareils.
+        const syncedAccount = settingsAccount();
+        if (syncedAccount && (shareSettings || accountIdx === activeAccount)) {
+            queueSettingChange(syncedAccount.id, setting, value);
+        }
+    }
+
+    /** Compte dont les reglages sont synchronises (le premier profil si tous partagent les memes). */
+    function settingsAccount() {
+        const account = accountsListState[shareSettings ? 0 : activeAccount];
+        return account && account.firstName !== "Guest" ? account : null;
     }
 
     function syncSettings() {
@@ -3479,6 +3491,7 @@ export default function App({ edpFetch }) {
     function logout() {
         // Donnees gardees pour le mode hors ligne : effacees.
         clearOfflineCache().catch(() => {});
+        clearSettingsSync();
         offlineModeRef.current = false;
         // suppression des informations de connexion
         localStorage.removeItem("token");
@@ -3641,6 +3654,67 @@ export default function App({ edpFetch }) {
         activePeriod: userData?.[activeAccount]?.activePeriod,
         rawGrades: grades?.[activeAccount],
     };
+
+    // Reglages du compte : synchronises apres la connexion, au retour dans
+    // l'appli, a la reconnexion et peu apres chaque changement.
+    const settingsSyncRef = useRef(null);
+    settingsSyncRef.current = { userSettings, session: { token: tokenState, token2fa: token2faState, setToken: setTokenState } };
+    useEffect(() => {
+        const account = settingsAccount();
+        if (!isLoggedIn || !account) return undefined;
+        let timer = null;
+        let running = false;
+        let again = false;
+        let stopped = false;
+        let lastSync = 0;
+        const sync = async () => {
+            if (running) {
+                again = true;
+                return;
+            }
+            running = true;
+            lastSync = Date.now();
+            const { userSettings: current, session } = settingsSyncRef.current;
+            const local = {};
+            for (const name of SYNCED_SETTINGS) local[name] = current[activeAccount]?.[name]?.value;
+            const remote = await syncAccountSettings(account.id, { local, defaults: defaultSettings, session });
+            running = false;
+            if (stopped) return;
+            const changed = Object.entries(remote ?? {}).filter(([name, value]) => settingsSyncRef.current.userSettings[activeAccount]?.[name]?.value !== value);
+            if (changed.length > 0) {
+                setUserSettings((oldSettings) => oldSettings.map((profile, index) => {
+                    if (!shareSettings && index !== activeAccount) return profile;
+                    const updated = { ...profile };
+                    for (const [name, value] of changed) updated[name] = { ...updated[name], value };
+                    return updated;
+                }));
+            }
+            if (again) {
+                again = false;
+                schedule(500);
+            }
+        };
+        const schedule = (delay) => {
+            clearTimeout(timer);
+            timer = setTimeout(sync, delay);
+        };
+        const onChange = () => schedule(1000);
+        const onReturn = () => {
+            if (document.visibilityState === "visible" && Date.now() - lastSync > 15_000) schedule(300);
+        };
+        const onOnline = () => schedule(1000);
+        schedule(1500);
+        window.addEventListener(SETTINGS_CHANGED_EVENT, onChange);
+        window.addEventListener("online", onOnline);
+        document.addEventListener("visibilitychange", onReturn);
+        return () => {
+            stopped = true;
+            clearTimeout(timer);
+            window.removeEventListener(SETTINGS_CHANGED_EVENT, onChange);
+            window.removeEventListener("online", onOnline);
+            document.removeEventListener("visibilitychange", onReturn);
+        };
+    }, [isLoggedIn, activeAccount, shareSettings, accountsListState[shareSettings ? 0 : activeAccount]?.id]);
 
     // Page Amis ouverte ou partage modifie : on publie sans attendre.
     useEffect(() => {

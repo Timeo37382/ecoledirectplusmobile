@@ -18,11 +18,11 @@ import LineIcon from "../graphics/LineIcon";
  *   - relais : api/proxy.js, api/photo.js (rien d'enregistre) ;
  *   - limitation des essais : api/_lib/security.js (hachages, 10 a 15 min) ;
  *   - notifications : api/push.js (chiffrement, effacements, 30 j) ;
- *   - couleurs : api/prefs.js ;
+ *   - couleurs et reglages synchronises : api/prefs.js ;
  *   - appareil : src/utils/utils.js, src/App.jsx.
  */
 
-const REVISION_DATE = "29 novembre 2026";
+const REVISION_DATE = "2 décembre 2026";
 const PROJECT_URL = "https://github.com/Timeo37382/ecoledirectplusmobile";
 const CONTACT_URL = `${PROJECT_URL}/issues`;
 
@@ -46,7 +46,7 @@ export default function Policy({ onCloseNavigateURL }) {
 
         <h4 className="sub-header">Hébergement</h4>
         <li className="legal-content">Site et serveur : Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, États-Unis (<ExternalLink href="https://vercel.com">vercel.com</ExternalLink>). Les fonctions serveur s'exécutent dans la région de Paris (France).</li>
-        <li className="legal-content">Base de données (notifications et couleurs des matières) : Upstash, Inc., Californie, États-Unis (<ExternalLink href="https://upstash.com">upstash.com</ExternalLink>).</li>
+        <li className="legal-content">Base de données (notifications, couleurs des matières et réglages) : Upstash, Inc., Californie, États-Unis (<ExternalLink href="https://upstash.com">upstash.com</ExternalLink>).</li>
 
         <hr />
         {/* ---------------------------------------------------------------- */}
@@ -61,7 +61,7 @@ export default function Policy({ onCloseNavigateURL }) {
         </ul>
 
         <h4 className="sub-header">1. Qui est responsable de quoi ?</h4>
-        <li className="legal-content">Pour les traitements faits par EDP Mobile (relais, notifications, couleurs des matières), le responsable du traitement est l'éditeur d'EDP Mobile, joignable comme indiqué dans les mentions légales.</li>
+        <li className="legal-content">Pour les traitements faits par EDP Mobile (relais, notifications, couleurs des matières, réglages), le responsable du traitement est l'éditeur d'EDP Mobile, joignable comme indiqué dans les mentions légales.</li>
         <li className="legal-content">Tes données scolaires elles-mêmes (notes, devoirs, messages, vie scolaire...) appartiennent au système EcoleDirecte. Leur responsable de traitement est ton établissement scolaire, et Aplim est son sous-traitant (contact : rgpd@aplim.fr). EDP Mobile ne fait que les afficher, à ta demande, avec ton propre compte.</li>
 
         <h4 className="sub-header">2. Données traitées, pourquoi et combien de temps</h4>
@@ -70,7 +70,8 @@ export default function Policy({ onCloseNavigateURL }) {
         <li className="legal-content"><b>Journaux techniques de l'hébergeur.</b> Vercel enregistre automatiquement, pour chaque requête, l'adresse IP, l'adresse demandée (qui peut contenir ton numéro de compte élève), la date et le résultat. <i>Base légale :</i> intérêt légitime (fonctionnement et sécurité). <i>Durée :</i> 1 heure sur l'offre utilisée.</li>
         <li className="legal-content"><b>Notifications appli fermée (facultatif, désactivé par défaut).</b> Si tu actives l'option, le serveur conserve : ton identifiant, ton mot de passe, ton code de double authentification éventuel, ton jeton de session, ton numéro de compte, l'adresse d'abonnement aux notifications de ton appareil, les types de notifications choisis, et les <b>numéros</b> des notes, devoirs, messages, documents et événements de vie scolaire (pas leur contenu) pour repérer les nouveautés. Toutes ces données sont chiffrées (AES-256-GCM) avant d'être stockées. Toutes les 15 minutes, le serveur se reconnecte à EcoleDirecte pour toi et t'envoie les nouveautés. <i>Base légale :</i> ton consentement, que tu retires à tout moment en désactivant l'option. <i>Durée :</i> jusqu'à ce que tu désactives l'option ou que tu te déconnectes, ce qui efface tout. Si EcoleDirecte refuse la reconnexion (mot de passe changé, double authentification), tes identifiants et ta session sont effacés immédiatement, et le reste au bout de 30 jours.</li>
         <li className="legal-content"><b>Couleurs des matières (facultatif).</b> Si tu personnalises les couleurs de l'emploi du temps, les noms de matières et leurs couleurs sont stockés sous ton numéro de compte haché, sans nom ni identifiant. Une modification n'est acceptée qu'après vérification auprès d'EcoleDirecte que la session donne bien accès à ce compte. <i>Base légale :</i> fournir le service demandé. <i>Durée :</i> tant que tu les utilises ; suppression sur demande.</li>
-        <li className="legal-content"><b>Sur ton appareil uniquement.</b> L'appli garde dans le stockage du navigateur ta session, tes réglages et, si tu coches « Rester connecté », tes identifiants, chiffrés avec une clé propre à ton appareil. « Se déconnecter » les efface ; « Effacer » dans les paramètres supprime tout. Ces données ne nous sont pas envoyées.</li>
+        <li className="legal-content"><b>Réglages de l'appli.</b> Pour retrouver les mêmes sur tous tes appareils, certains réglages (thème, filtres d'affichage, police, thème saisonnier, mode festif, mode streamer, flou de la photo, barème et badges) sont stockés chiffrés sous ton numéro de compte haché, sans nom ni identifiant. Les lire ou les modifier demande de prouver l'accès au compte auprès d'EcoleDirecte ; ton appareil reçoit ensuite une clé, dont le serveur ne garde que l'empreinte. <i>Base légale :</i> fournir le service demandé. <i>Durée :</i> 400 jours après la dernière utilisation ; suppression sur demande.</li>
+        <li className="legal-content"><b>Sur ton appareil uniquement.</b> L'appli garde dans le stockage du navigateur ta session, tes autres réglages et, si tu coches « Rester connecté », tes identifiants, chiffrés avec une clé propre à ton appareil. « Se déconnecter » les efface ; « Effacer » dans les paramètres supprime tout. Ces données ne nous sont pas envoyées.</li>
 
         <h4 className="sub-header">3. Destinataires</h4>
         <li className="legal-content">Aucune donnée n'est vendue, louée ou partagée à des fins commerciales. Seuls y ont accès, chacun pour son rôle :</li>
@@ -90,7 +91,7 @@ export default function Policy({ onCloseNavigateURL }) {
 
         <h4 className="sub-header">7. Tes droits</h4>
         <li className="legal-content">Tu disposes d'un droit d'accès, de rectification, d'effacement, de limitation, d'opposition et de portabilité sur tes données, et du droit de retirer ton consentement à tout moment.</li>
-        <li className="legal-content">Le plus simple et le plus rapide : <b>désactive « Notifications appli fermée » ou déconnecte-toi</b>, ce qui efface immédiatement tes données du serveur. Pour toute autre demande (par exemple supprimer tes couleurs de matières), contacte l'éditeur comme indiqué dans les mentions légales, sans écrire d'information personnelle dans un ticket public.</li>
+        <li className="legal-content">Le plus simple et le plus rapide : <b>désactive « Notifications appli fermée » ou déconnecte-toi</b>, ce qui efface immédiatement tes données du serveur. Pour toute autre demande (par exemple supprimer tes couleurs de matières ou tes réglages), contacte l'éditeur comme indiqué dans les mentions légales, sans écrire d'information personnelle dans un ticket public.</li>
         <li className="legal-content">Pour les données gérées par EcoleDirecte, adresse-toi à ton établissement scolaire. Tu peux aussi introduire une réclamation auprès de la <ExternalLink href="https://www.cnil.fr/fr/plaintes">CNIL</ExternalLink>.</li>
 
         <h4 className="sub-header">8. Cookies</h4>

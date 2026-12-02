@@ -76,7 +76,7 @@ export default function LoginDisclaimer({ onClose }) {
                     <strong>Désactiver l'option ou te déconnecter efface tout du serveur.</strong> Si EcoleDirecte refuse la reconnexion (mot de passe changé…), tes identifiants sont effacés aussitôt.
                 </li>
                 <li>
-                    <strong>Couleurs des matières :</strong> si tu les personnalises, elles sont synchronisées sur notre serveur avec ton numéro de compte haché, sans ton nom.
+                    <strong>Couleurs des matières et réglages :</strong> ils sont synchronisés entre tes appareils sur notre serveur avec ton numéro de compte haché, sans ton nom (réglages chiffrés).
                 </li>
                 <li>
                     Si tu as moins de 15 ans, parles-en à tes parents avant d'activer les notifications appli fermée.
