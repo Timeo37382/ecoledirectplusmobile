@@ -35,3 +35,8 @@
 		transform: translate(var(--left-end), 150vh) rotate(360deg);
 	}
 }
+
+/* Flocon deja flou (image preparee par Snowfall.jsx). */
+.snow-image {
+    background-size: 100% 100%;
+}

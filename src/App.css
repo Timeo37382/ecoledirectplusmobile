@@ -513,43 +513,54 @@ summary,
 ::view-transition-new(root) {
     z-index: 9999;
 }
-/* Android : fondu de l'ancien ecran, place au-dessus du nouveau. */
-.theme-fade::view-transition-old(root) {
-    z-index: 2;
+/* Chrome : cercle fait avec "scale" (voir openThemeCircle dans App.jsx). */
+.theme-before {
+    view-transition-name: theme-old;
 }
-.theme-fade::view-transition-new(root) {
+.theme-after {
+    view-transition-name: theme-new;
+}
+::view-transition-old(theme-old),
+::view-transition-new(theme-new) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+::view-transition-group(theme-new) {
     z-index: 1;
+    opacity: 0;
+}
+.theme-circle::view-transition-group(theme-new) {
+    top: calc(var(--theme-circle-y) - var(--theme-circle-radius));
+    left: calc(var(--theme-circle-x) - var(--theme-circle-radius));
+    width: calc(2 * var(--theme-circle-radius));
+    height: calc(2 * var(--theme-circle-radius));
+    border-radius: 50%;
+    overflow: clip;
+    opacity: 1;
+    transform-origin: center;
+}
+.theme-circle::view-transition-image-pair(theme-new) {
+    inset: 0;
+    transform-origin: center;
+}
+.theme-circle::view-transition-new(theme-new) {
+    inset: auto;
+    top: calc(var(--theme-circle-radius) - var(--theme-circle-y));
+    left: calc(var(--theme-circle-radius) - var(--theme-circle-x));
+    width: var(--theme-circle-width);
+    height: var(--theme-circle-height);
 }
 .theme-changing *,
 .theme-changing *::before,
 .theme-changing *::after {
     transition: none !important;
-    animation-play-state: paused !important;
 }
 
-/* Android : les flous d'arriere-plan et ombres calculees (filter) sont
-   refaits a chaque image. Fonds un peu plus opaques a la place. */
-.android #pop-up,
-.android .pop-up-notification,
-.android .tooltip-content,
-.android .timetable-days-header,
-.android .toggle-switch,
-.android #edp-unblock-ad {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-}
-.android #pop-up {
-    background-color: rgba(0, 0, 0, .6);
-}
-.android .pop-up-notification {
-    background-color: rgba(var(--background-color-2), .97);
-}
-.android .tooltip-content:not(.disclaimer) {
-    background-color: rgb(var(--background-color-2)) !important;
-}
-.android #login::before,
-.android #login::after {
-    animation: none;
+/* Changement de theme, fenetre ouverte : le decor derriere s'arrete (sinon le flou de tout
+   l'ecran est recalcule a chaque image). */
+.theme-changing :is(.snow, .lightrope li),
+body:has(#pop-up) :is(.snow, .lightrope li) {
+    animation-play-state: paused;
 }
 
 /* Animations reduites (reglage du telephone) : presque instantanees partout. */

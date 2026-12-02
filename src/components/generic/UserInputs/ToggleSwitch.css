@@ -20,12 +20,10 @@
 
 .toggle-switch.untoggled {
     filter: grayscale(1);
-    backdrop-filter: grayscale(1);
 }
 
 .toggle-switch:hover {
     filter: grayscale(0);
-    backdrop-filter: grayscale(0);
     border-color: rgb(var(--border-color-0));
 }
 .toggle-switch:hover span {

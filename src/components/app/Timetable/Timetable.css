@@ -434,7 +434,6 @@
     z-index: 8;
     border-bottom: 1px solid rgba(var(--border-color-contrast), 0.45);
     background: rgba(var(--background-color-1), 0.96);
-    backdrop-filter: blur(14px);
 }
 
 .time-header,

@@ -3562,27 +3562,28 @@ export default function App({ edpFetch }) {
             ? lastPointer.current
             : { x: window.innerWidth / 2, y: 0 };
         const radius = Math.hypot(Math.max(pointer.x, window.innerWidth - pointer.x), Math.max(pointer.y, window.innerHeight - pointer.y));
-        // Android : Chrome redessine tout l'ecran a chaque image d'un cercle
-        // (clip-path). Un fondu de l'ancien ecran reste sur la carte graphique.
+        // Chrome (Android, PC) redessine tout l'ecran a chaque image d'un cercle
+        // "clip-path". Meme cercle, fait seulement de "scale" : carte graphique.
         const root = document.documentElement;
-        const fade = root.classList.contains("android");
+        const gpuCircle = /Chrome\//.test(navigator.userAgent);
         // Les elements ne lancent pas en plus leurs propres transitions de couleur.
         root.classList.add("theme-changing");
-        if (fade) root.classList.add("theme-fade");
+        // Ancien et nouvel ecran captures sous deux noms : deux calques separes.
+        if (gpuCircle) root.classList.add("theme-before");
         themeChangeCount.current += 1;
         const change = themeChangeCount.current;
         const done = () => {
-            if (change === themeChangeCount.current) root.classList.remove("theme-changing", "theme-fade");
+            if (change === themeChangeCount.current) root.classList.remove("theme-changing", "theme-before", "theme-after", "theme-circle");
         };
         try {
-            const transition = document.startViewTransition(apply);
+            const transition = document.startViewTransition(() => {
+                apply();
+                if (gpuCircle) root.classList.replace("theme-before", "theme-after");
+            });
             transition.finished.then(done, done);
             transition.ready.then(() => {
-                if (fade) {
-                    root.animate(
-                        { opacity: [1, 0] },
-                        { duration: 320, easing: "ease-out", fill: "forwards", pseudoElement: "::view-transition-old(root)" },
-                    );
+                if (gpuCircle) {
+                    openThemeCircle(pointer);
                     return;
                 }
                 root.animate(
@@ -3594,6 +3595,39 @@ export default function App({ edpFetch }) {
             done();
             apply();
         }
+    }
+
+    /**
+     * Cercle du nouveau theme : un disque qui grandit (scale) et, dedans, la
+     * page a l'echelle inverse (elle reste donc immobile). Les etapes sont
+     * rapprochees (5 % d'ecart) pour que les deux echelles se compensent.
+     */
+    function openThemeCircle(pointer) {
+        const root = document.documentElement;
+        const box = getComputedStyle(root, "::view-transition-group(theme-new)");
+        const width = parseFloat(box.width);
+        const height = parseFloat(box.height);
+        const x = pointer.x;
+        const y = pointer.y + Math.max(0, height - window.innerHeight);
+        const radius = Math.ceil(Math.hypot(Math.max(x, width - x), Math.max(y, height - y)));
+        for (const [name, value] of Object.entries({ x, y, radius, width, height })) {
+            root.style.setProperty(`--theme-circle-${name}`, `${value}px`);
+        }
+        root.classList.add("theme-circle");
+
+        // Temps auquel chaque echelle est atteinte (acceleration puis ralenti).
+        const timeOf = (scale) => scale < .5 ? Math.cbrt(scale / 4) : 1 - Math.cbrt(2 * (1 - scale)) / 2;
+        const first = .02;
+        const scales = [];
+        for (let scale = first; scale < 1; scale *= 1.05) scales.push(scale);
+        scales.push(1);
+        const frames = (getScale) => scales.map((scale) => ({
+            transform: `scale(${getScale(scale)})`,
+            offset: (timeOf(scale) - timeOf(first)) / (1 - timeOf(first)),
+        }));
+        const play = (pseudoElement, getScale) => root.animate(frames(getScale), { duration: 550, fill: "both", pseudoElement });
+        play("::view-transition-group(theme-new)", (scale) => scale);
+        play("::view-transition-image-pair(theme-new)", (scale) => 1 / scale);
     }
 
     /* ################################ AMIS : CE QUE JE PARTAGE ################################ */
