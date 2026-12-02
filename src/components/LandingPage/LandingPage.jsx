@@ -31,7 +31,7 @@ export default function LandingPage({ token, accountsList }) {
     }, [token, accountsList]);
 
     useEffect(() => {
-        document.title = "Ecole Directe Plus Mobile";
+        document.title = "EDP Mobile";
     }, []);
 
     const previewImage = isTabletLayout
