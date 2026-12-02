@@ -124,8 +124,9 @@ matières*) sont synchronisées entre appareils par `api/prefs.js`, servi sous
 Sans base, l'app fonctionne quand même : les couleurs restent sur l'appareil
 (« Enregistré sur cet appareil » dans le panneau).
 
-Ce qui est stocké : uniquement `{ couleurs, date }`, sous une clé qui est un
-hachage de l'identifiant du compte. Une écriture n'est acceptée qu'après une
+Ce qui est stocké : `{ couleurs, date }` et, à part et chiffrés, les réglages
+synchronisés, sous une clé qui est un hachage de l'identifiant du compte. Une
+écriture n'est acceptée qu'après une
 vérification auprès d'EcoleDirecte (lecture de la timeline avec le jeton de
 session de l'utilisateur). Aucun log.
 

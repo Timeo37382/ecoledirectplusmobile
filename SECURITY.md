@@ -6,8 +6,9 @@ Mobile se signalent ici, pas à cette équipe.
 
 ## Versions suivies
 
-Seule la version en ligne (branche `main`, déployée sur
-ecoledirectplusmobile.vercel.app) reçoit des correctifs.
+Seules la version en ligne (branche `main`, déployée sur www.edpmobile.fr) et
+la dernière version de l'appli Android (onglet Releases) reçoivent des
+correctifs.
 
 ## Signaler une faille
 
