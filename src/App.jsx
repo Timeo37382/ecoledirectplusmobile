@@ -3511,6 +3511,7 @@ export default function App({ edpFetch }) {
         return () => window.removeEventListener("pointerdown", remember, { capture: true });
     }, []);
 
+    const themeChangeCount = useRef(0);
     const isFirstThemeApply = useRef(true);
     useEffect(() => {
         const apply = () => {
@@ -3561,15 +3562,36 @@ export default function App({ edpFetch }) {
             ? lastPointer.current
             : { x: window.innerWidth / 2, y: 0 };
         const radius = Math.hypot(Math.max(pointer.x, window.innerWidth - pointer.x), Math.max(pointer.y, window.innerHeight - pointer.y));
+        // Android : Chrome redessine tout l'ecran a chaque image d'un cercle
+        // (clip-path). Un fondu de l'ancien ecran reste sur la carte graphique.
+        const root = document.documentElement;
+        const fade = root.classList.contains("android");
+        // Les elements ne lancent pas en plus leurs propres transitions de couleur.
+        root.classList.add("theme-changing");
+        if (fade) root.classList.add("theme-fade");
+        themeChangeCount.current += 1;
+        const change = themeChangeCount.current;
+        const done = () => {
+            if (change === themeChangeCount.current) root.classList.remove("theme-changing", "theme-fade");
+        };
         try {
             const transition = document.startViewTransition(apply);
+            transition.finished.then(done, done);
             transition.ready.then(() => {
-                document.documentElement.animate(
+                if (fade) {
+                    root.animate(
+                        { opacity: [1, 0] },
+                        { duration: 320, easing: "ease-out", fill: "forwards", pseudoElement: "::view-transition-old(root)" },
+                    );
+                    return;
+                }
+                root.animate(
                     { clipPath: [`circle(0px at ${pointer.x}px ${pointer.y}px)`, `circle(${radius}px at ${pointer.x}px ${pointer.y}px)`] },
                     { duration: 550, easing: "cubic-bezier(.4, 0, .2, 1)", pseudoElement: "::view-transition-new(root)" },
                 );
             }).catch(() => {});
         } catch {
+            done();
             apply();
         }
     }

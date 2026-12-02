@@ -513,6 +513,44 @@ summary,
 ::view-transition-new(root) {
     z-index: 9999;
 }
+/* Android : fondu de l'ancien ecran, place au-dessus du nouveau. */
+.theme-fade::view-transition-old(root) {
+    z-index: 2;
+}
+.theme-fade::view-transition-new(root) {
+    z-index: 1;
+}
+.theme-changing *,
+.theme-changing *::before,
+.theme-changing *::after {
+    transition: none !important;
+    animation-play-state: paused !important;
+}
+
+/* Android : les flous d'arriere-plan et ombres calculees (filter) sont
+   refaits a chaque image. Fonds un peu plus opaques a la place. */
+.android #pop-up,
+.android .pop-up-notification,
+.android .tooltip-content,
+.android .timetable-days-header,
+.android .toggle-switch,
+.android #edp-unblock-ad {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+.android #pop-up {
+    background-color: rgba(0, 0, 0, .6);
+}
+.android .pop-up-notification {
+    background-color: rgba(var(--background-color-2), .97);
+}
+.android .tooltip-content:not(.disclaimer) {
+    background-color: rgb(var(--background-color-2)) !important;
+}
+.android #login::before,
+.android #login::after {
+    animation: none;
+}
 
 /* Animations reduites (reglage du telephone) : presque instantanees partout. */
 @media (prefers-reduced-motion: reduce) {

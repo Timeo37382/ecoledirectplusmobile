@@ -109,3 +109,11 @@
 .lightrope li {
     will-change: opacity;
 }
+
+/* Telephone et tablette : les ampoules hors de l'ecran (150 creees, une
+   dizaine visible) ne sont plus animees. */
+@media only screen and (max-width: 900px) {
+    .lightrope li:nth-child(n+20) {
+        display: none;
+    }
+}
