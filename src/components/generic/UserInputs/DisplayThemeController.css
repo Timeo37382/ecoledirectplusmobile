@@ -7,6 +7,7 @@ fieldset.display-theme-controller {
     border: none;
     outline: none;
     padding: 5px;
+    overflow: clip; /* le curseur reste dans la barre */
 
     position: relative;
     display: flex;
@@ -101,37 +102,33 @@ fieldset.display-theme-controller:has(:focus-visible) {
 }
 
 /* - - - Mouvement du curseur - - -
- * Choix d'une option : le curseur glisse jusqu'a elle avec un effet ressort.
- * Glisser au doigt : il suit sans delai, grossit un peu et prend une ombre ;
- * au relachement il rejoint l'option avec un petit rebond. L'icone choisie
- * s'anime (le soleil tourne, la lune se balance, AUTO fait un pop). */
+ * Choix d'une option : le curseur glisse jusqu'a elle et s'arrete pile dessus
+ * (pas de ressort : il depassait de la barre). Glisser au doigt : il suit sans
+ * delai et se resserre un peu ; au relachement il reprend sa taille. L'icone
+ * choisie s'anime (le soleil tourne, la lune se balance, AUTO fait un pop). */
 :root:not(.performance) .display-theme-controller .slider {
     transition:
-        left .5s var(--timing-function-spring-effect),
-        top .5s var(--timing-function-spring-effect),
-        width .5s var(--timing-function-spring-effect),
-        height .5s var(--timing-function-spring-effect),
+        left .35s cubic-bezier(.22, 1, .36, 1),
+        top .35s cubic-bezier(.22, 1, .36, 1),
+        width .35s cubic-bezier(.22, 1, .36, 1),
+        height .35s cubic-bezier(.22, 1, .36, 1),
         scale .2s ease,
-        box-shadow .2s ease,
         background-color .5s !important;
 }
 
 :root:not(.performance) .display-theme-controller .slider.dragging {
-    transition: width .15s ease, scale .2s ease, box-shadow .2s ease !important;
-    scale: 1.06;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, .3);
+    transition: width .15s ease, scale .2s ease !important;
+    scale: .94;
     cursor: grabbing;
 }
 
 .display-theme-controller .slider.settle {
-    animation: theme-slider-settle .5s var(--timing-function-spring-effect);
+    animation: theme-slider-settle .3s ease-out;
 }
 
 @keyframes theme-slider-settle {
-    0% { scale: 1.06 1.06; }
-    35% { scale: 1.1 .9; }
-    70% { scale: .97 1.04; }
-    100% { scale: 1 1; }
+    from { scale: .94; }
+    to { scale: 1; }
 }
 
 .display-theme-controller label.option.selected svg {
