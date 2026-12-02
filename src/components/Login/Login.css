@@ -310,3 +310,124 @@ p.policy {
         font-size: var(--font-size-16);
     }
 }
+
+/* - - - Habillage de la page de connexion - - -
+ * Animations : opacite, deplacement et echelle seulement (fluides). */
+#login {
+    isolation: isolate;
+}
+
+/* Halos de couleur qui derivent doucement derriere la page. */
+#login::before,
+#login::after {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    width: min(120vmax, 900px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: login-drift 14s ease-in-out infinite alternate;
+}
+
+#login::before {
+    top: -30vmax;
+    left: -30vmax;
+    background: radial-gradient(closest-side, rgba(var(--border-color-0), .38), transparent);
+}
+
+#login::after {
+    right: -35vmax;
+    bottom: -35vmax;
+    background: radial-gradient(closest-side, rgba(var(--border-color-1), .26), transparent);
+    animation-direction: alternate-reverse;
+}
+
+.login-box {
+    animation: login-box-in .6s var(--timing-function-spring-effect) backwards;
+}
+
+.login-box h1 {
+    animation: login-rise-in .5s var(--timing-function-spring-effect) .12s backwards;
+}
+
+.login-box #login-form > * {
+    animation: login-rise-in .5s var(--timing-function-spring-effect) .3s backwards;
+}
+
+.login-box #login-form > :nth-child(1) { animation-delay: .18s; }
+.login-box #login-form > :nth-child(2) { animation-delay: .24s; }
+
+/* Le bouton refuse garde sa secousse (et pas l'animation d'arrivee). */
+.login-box #login-form > #submit-login.invalid {
+    animation: login-shake .4s ease-in-out;
+}
+
+@keyframes login-box-in {
+    from { opacity: 0; scale: .94; }
+}
+
+@keyframes login-logo-in {
+    from { opacity: 0; scale: .5; translate: 0 -20px; }
+}
+
+@keyframes login-drift {
+    to { translate: 6vmax 5vmax; scale: 1.12; }
+}
+
+@media only screen and (max-width: 460px) {
+    /* Sur telephone : contenu centre dans la page, sur les halos. */
+    .login-box {
+        display: flex;
+        flex-direction: column;
+        justify-content: safe center;
+        padding: calc(70px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 24px calc(60px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+        background-color: transparent;
+    }
+
+    .login-logo#inside-container {
+        flex: 0 0 auto;
+        width: 84px;
+        margin: 0 auto 10px;
+        animation: login-logo-in .7s var(--timing-function-spring-effect) backwards;
+    }
+
+    .login-box h1 {
+        margin-bottom: 26px;
+        font-size: min(10vw, 4rem);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #login::before,
+    #login::after,
+    .login-box,
+    .login-box * {
+        animation: none !important;
+        opacity: 1;
+    }
+}
+
+/* Petit ecran : contenu resserre. */
+@media only screen and (max-width: 460px) and (max-height: 620px) {
+    .login-box {
+        padding-top: calc(44px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+        padding-bottom: calc(50px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+    }
+
+    .login-logo#inside-container {
+        width: 56px;
+        margin-bottom: 4px;
+    }
+
+    .login-box h1 {
+        margin-bottom: 16px;
+    }
+}
+
+/* Clavier ouvert : les mentions du bas ne passent pas sur le bouton. */
+@media only screen and (max-width: 460px) and (max-height: 520px) {
+    #login > :is(.policy, .not-affiliated-mention) {
+        display: none;
+    }
+}

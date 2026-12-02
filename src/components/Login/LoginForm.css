@@ -37,3 +37,98 @@
     fill: rgba(var(--background-color-soft-error), 0.3);
 }
 
+
+/* - - - Champs et bouton (page de connexion et fenetre de reconnexion) - - - */
+#login-form .text-input-container {
+    height: 54px;
+    border-color: rgba(var(--border-color-0), .45);
+    border-radius: 16px;
+    background-color: rgba(var(--background-color-0), .45);
+    transition: border-color .2s, background-color .2s, scale .25s var(--timing-function-spring-effect);
+}
+
+#login-form .text-input-container:focus-within {
+    border-color: rgb(var(--border-color-1));
+    scale: 1.015;
+}
+
+#login-form .text-input {
+    padding-left: 16px;
+}
+
+#login-form .text-input-container svg {
+    padding: 12px;
+}
+
+#login-form #submit-login {
+    width: 100%;
+    min-height: 54px;
+    border-color: transparent;
+    border-radius: 16px;
+    background: linear-gradient(120deg, rgb(var(--border-color-0)), rgb(var(--border-color-1)));
+    color: white;
+    transition: scale .2s var(--timing-function-spring-effect), opacity .2s;
+}
+
+#login-form #submit-login:not(.disabled):hover {
+    opacity: .92;
+}
+
+#login-form #submit-login:not(.disabled):focus-visible {
+    border-color: rgb(var(--text-color-main));
+}
+
+#login-form #submit-login:active {
+    scale: .97;
+}
+
+#login-form #submit-login:not(.invalid)::after {
+    color: white;
+}
+
+/* Le rond de chargement et la coche sont noirs en theme clair : blancs ici. */
+.light #login-form #submit-login:is(.submitting, .submitted)::after {
+    filter: invert(1);
+}
+
+#login-form #submit-login.submitting {
+    opacity: .85;
+}
+
+#login-form #submit-login.submitted {
+    background: rgb(var(--border-color-success));
+}
+
+#login-form #submit-login.invalid {
+    border-color: rgb(var(--text-color-soft-error-alt));
+    background: rgba(var(--text-color-soft-error-alt), .16);
+    color: rgb(var(--text-color-soft-error-alt));
+    animation: login-shake .4s ease-in-out;
+}
+
+#login-form .error-message:not(:empty) {
+    margin-bottom: 20px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(var(--text-color-soft-error-alt), .14);
+    color: rgb(var(--text-color-soft-error-alt));
+    font-size: var(--font-size-14);
+    line-height: 1.4;
+    text-align: center;
+    animation: login-rise-in .4s var(--timing-function-spring-effect) both;
+}
+
+@keyframes login-rise-in {
+    from { opacity: 0; translate: 0 14px; }
+}
+
+@keyframes login-shake {
+    20%, 60% { translate: -6px 0; }
+    40%, 80% { translate: 6px 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #login-form * {
+        animation: none !important;
+    }
+}
