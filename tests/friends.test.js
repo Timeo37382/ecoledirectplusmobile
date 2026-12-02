@@ -21,6 +21,7 @@ function makeRedis() {
     const sets = new Map();
     const set = (key) => { if (!sets.has(key)) sets.set(key, new Set()); return sets.get(key); };
     return {
+        dump: () => [...data, ...[...sets].map(([key, value]) => [key, [...value].join(",")])],
         run([cmd, ...args]) {
             switch (cmd) {
                 case "GET": return data.get(args[0]) ?? null;
@@ -428,6 +429,34 @@ describe("amis : duels", () => {
         assert.equal(list.payload.points, 10); // B : estimation exacte
         // compte sans profil Amis : rien
         await syncFriendFromRaw("9999", { homeworks });
+    });
+
+    test("suppression du profil : plus rien sur le serveur, duels vides de ses donnees", async () => {
+        const { a, b, c } = await trio();
+        const duelOf = async (date, friends) => (await call("duel-create", { headers: { "x-edp-friends": a.session }, body: { subject: "SVT", subjectCode: "SVT", date, estimate: 13.25, friends } })).payload.duel.id;
+        await duelOf(inDays(5), [b.profile.userId]);
+        const second = await duelOf(inDays(3), [b.profile.userId, c.profile.userId]);
+        await call("duel-respond", { headers: { "x-edp-friends": b.session }, body: { id: second, accept: true, estimate: 9 } });
+        const other = await register("1001", "Tim C."); // deuxieme appareil
+
+        // mauvais compte : rien n'est efface
+        assert.equal((await call("delete", { headers: { "x-edp-friends": a.session }, body: { accountId: "1002" } })).statusCode, 400);
+        assert.equal((await call("me", { method: "GET", headers: { "x-edp-friends": a.session } })).statusCode, 200);
+
+        const deleted = await call("delete", { headers: { "x-edp-friends": a.session }, body: { accountId: "1001" } });
+        assert.equal(deleted.statusCode, 200);
+        assert.equal((await call("me", { method: "GET", headers: { "x-edp-friends": a.session } })).statusCode, 401);
+        assert.equal((await call("me", { method: "GET", headers: { "x-edp-friends": other.session } })).statusCode, 401);
+        const left = redis.dump();
+        // seul son numero aleatoire reste, dans les duels des autres (hors compteurs anti-abus)
+        assert.deepEqual(left.filter(([key, value]) => !key.includes(":rl:") && !key.includes(":duel:") && (key + value).includes(a.profile.userId)), []);
+        assert.equal(left.some(([, value]) => /Tim C\.|13\.25/.test(String(value))), false);
+
+        const list = (await call("duels", { method: "GET", headers: { "x-edp-friends": b.session } })).payload.duels;
+        assert.deepEqual(list.map((duel) => duel.status).sort(), ["cancelled", "open"]);
+        assert.ok(list.every((duel) => duel.players.some((player) => player.name === "Ancien ami" && player.estimate === null)));
+        // se reinscrire donne un profil neuf
+        assert.notEqual((await register("1001", "Tim C.")).profile.userId, a.profile.userId);
     });
 
     test("pas de note avant le controle", async () => {

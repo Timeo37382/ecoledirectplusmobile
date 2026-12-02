@@ -7,6 +7,7 @@ import { getSessionIdentity, SESSION_IDENTITY_HEADER } from "./api";
 
 const ENDPOINT = "/edp-friends";
 const sessionKey = (accountId) => `edp-friends-session-${accountId}`;
+const closedKey = (accountId) => `edp-friends-closed-${accountId}`;
 
 /** "Prénom N." : seul nom jamais affiche a ses amis. */
 export function friendDisplayName(account) {
@@ -19,6 +20,26 @@ export function friendDisplayName(account) {
 /** Ce compte a-t-il deja ouvert les Amis sur cet appareil ? */
 export function hasFriendsSession(accountId) {
     return !!localStorage.getItem(sessionKey(accountId));
+}
+
+/** Profil supprime (ou session expiree) : jamais recree sans un appui de l'utilisateur. */
+export function isFriendsClosed(accountId) {
+    return !!localStorage.getItem(closedKey(accountId));
+}
+
+export function reopenFriends(accountId) {
+    localStorage.removeItem(closedKey(accountId));
+}
+
+/** Plus de profil : on oublie tout ce qui le concerne sur cet appareil. */
+function forgetFriends(accountId) {
+    for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(`edp-friends-pub-${accountId}-`)) localStorage.removeItem(key);
+    }
+    for (const key of [sessionKey(accountId), `edp-friends-share-${accountId}`, `edp-friends-device-${accountId}`, `edp-duels-report-${accountId}`]) {
+        localStorage.removeItem(key);
+    }
+    localStorage.setItem(closedKey(accountId), "1");
 }
 
 export function formatFriendCode(code) {
@@ -78,14 +99,18 @@ export function friendsClient(account, session) {
     }
 
     async function authed(action, options = {}) {
-        if (!secret()) await register();
+        if (!secret()) {
+            if (isFriendsClosed(account.id)) throw new FriendsError("Tu n'as plus de profil Amis.", 401);
+            await register();
+        }
         try {
             return (await call(action, { ...options, headers: { "x-edp-friends": secret() } })).data;
         } catch (error) {
             if (error.status !== 401) throw error;
-            localStorage.removeItem(storageKey);
-            await register();
-            return (await call(action, { ...options, headers: { "x-edp-friends": secret() } })).data;
+            // Supprime depuis un autre appareil (ou cle expiree) : ne pas recreer
+            // le profil tout seul, l'onglet Amis le propose.
+            forgetFriends(account.id);
+            throw error;
         }
     }
 
@@ -107,8 +132,8 @@ export function friendsClient(account, session) {
         duelCancel: (id) => authed("duel-cancel", { body: { id } }),
         friend: (userId) => authed(`friend&userId=${encodeURIComponent(userId)}`, { method: "GET" }),
         deleteProfile: async () => {
-            const data = await authed("delete");
-            localStorage.removeItem(storageKey);
+            const data = await authed("delete", { body: { accountId: String(account.id) } });
+            forgetFriends(account.id);
             return data;
         },
     };

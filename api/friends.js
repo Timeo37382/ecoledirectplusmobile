@@ -561,7 +561,37 @@ async function sessionUser(config, req) {
     if (!id) return null;
     await redisCommand(config, ["EXPIRE", sessionKey, String(SESSION_TTL_S)]);
     const user = await readUser(config, id);
-    return user ? { id, user } : null;
+    if (user) return { id, user };
+    // Profil supprime depuis un autre appareil : cette cle ne sert plus.
+    await redisCommand(config, ["DEL", sessionKey]);
+    return null;
+}
+
+/** Profil supprime : plus aucune estimation ni note de ce joueur dans ses duels. */
+async function leaveDuels(config, id) {
+    const duelIds = (await redisCommand(config, ["SMEMBERS", keys.duels(id)])) ?? [];
+    for (const duelId of duelIds) {
+        const duel = await readDuel(config, duelId);
+        const player = duel?.players?.[id];
+        if (!player) continue;
+        player.status = "declined";
+        player.estimate = null;
+        player.grade = null;
+        if (duel.result?.points) delete duel.result.points[id];
+        const left = [];
+        for (const other of Object.keys(duel.players)) {
+            if (other !== id && await readUser(config, other)) left.push(other);
+        }
+        if (left.length === 0) {
+            await redisCommand(config, ["DEL", keys.duel(duelId)]);
+            continue;
+        }
+        if (duel.status === "open" && left.filter((other) => duel.players[other].status !== "declined").length < 2) {
+            duel.status = "cancelled";
+        }
+        await settleDuel(config, duel);
+        await writeDuel(config, duel);
+    }
 }
 
 function publicProfile(id, user) {
@@ -975,6 +1005,13 @@ export default async function handler(req, res) {
         }
 
         if (action === "delete") {
+            // Le lien avec le compte EcoleDirecte est une empreinte : le numero
+            // de compte est demande pour la retrouver et l'effacer aussi.
+            const accountKey = keys.account(hashedId(config, `friends:${String(body?.accountId ?? "")}`));
+            if ((await redisCommand(config, ["GET", accountKey])) !== me.id) {
+                return res.status(400).json({ code: 400, message: "Ce profil ne correspond pas à ce compte." });
+            }
+            await leaveDuels(config, me.id);
             const [friends, incoming, outgoing] = await Promise.all([
                 redisCommand(config, ["SMEMBERS", keys.friends(me.id)]),
                 redisCommand(config, ["SMEMBERS", keys.incoming(me.id)]),
@@ -985,6 +1022,7 @@ export default async function handler(req, res) {
             }
             await Promise.all([
                 redisCommand(config, ["DEL", keys.user(me.id), keys.friends(me.id), keys.incoming(me.id), keys.outgoing(me.id), keys.snapshot(me.id), keys.devices(me.id), keys.duels(me.id)]),
+                redisCommand(config, ["DEL", accountKey, keys.session(sha256(String(req.headers["x-edp-friends"])))]),
                 me.user.code ? redisCommand(config, ["DEL", keys.code(me.user.code)]) : null,
             ]);
             return res.status(200).json({ code: 200, deleted: true });

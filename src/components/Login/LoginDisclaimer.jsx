@@ -78,7 +78,7 @@ export default function LoginDisclaimer({ onClose }) {
                     <strong>Désactiver l'option ou te déconnecter efface du serveur les identifiants et notifications de cet appareil.</strong> Si EcoleDirecte refuse la reconnexion (mot de passe changé…), tes identifiants sont effacés aussitôt.
                 </li>
                 <li>
-                    <strong>Amis (facultatif) :</strong> ouvrir l'onglet crée un profil (prénom et initiale du nom). Tes amis acceptés voient ton emploi du temps par défaut, et tes moyennes seulement si tu l'actives. Un duel montre ton estimation, puis ta note une fois terminé. Ces données ne sont pas chiffrées dans notre base, et te déconnecter n'efface pas le profil.
+                    <strong>Amis (facultatif) :</strong> ouvrir l'onglet crée un profil (prénom et initiale du nom). Tes amis acceptés voient ton emploi du temps par défaut, et tes moyennes seulement si tu l'actives. Un duel montre ton estimation, puis ta note une fois terminé. Ces données ne sont pas chiffrées dans notre base, et te déconnecter n'efface pas le profil : un bouton de l'onglet le supprime.
                 </li>
                 <li>
                     <strong>Couleurs des matières et réglages :</strong> ils sont synchronisés entre tes appareils sur notre serveur avec ton numéro de compte haché, sans ton nom (réglages chiffrés).

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import qrcode from "qrcode-generator";
 
-import { formatFriendCode, friendsClient, inviteLink } from "../../../utils/friends";
+import { formatFriendCode, friendsClient, inviteLink, isFriendsClosed, reopenFriends } from "../../../utils/friends";
 import { EdpDevice, isNativeApp } from "../../../utils/native";
 import { shareText } from "../../../utils/share";
 import Switch from "../../generic/UserInputs/Switch";
@@ -75,6 +75,8 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
     const [openFriend, setOpenFriend] = useState(null);
     const [scanning, setScanning] = useState(false);
     const [confirmNewCode, setConfirmNewCode] = useState(false);
+    const [confirmDelete, setConfirmDelete] = useState(false);
+    const [closed, setClosed] = useState(() => !!account && isFriendsClosed(account.id));
     const [duels, setDuels] = useState({ list: [], points: 0 });
     const [duelTarget, setDuelTarget] = useState(undefined); // undefined = ferme, null = sans ami choisi
     const [reload, setReload] = useState(0);
@@ -95,6 +97,18 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
         .then((result) => setDuels({ list: result.duels ?? [], points: result.points ?? 0 }))
         .catch(() => {});
 
+    // Profil supprime (ici ou depuis un autre appareil) : ecran pour le recreer.
+    const checkClosed = () => {
+        const isClosed = !!account && isFriendsClosed(account.id);
+        setClosed(isClosed);
+        if (isClosed) {
+            setData(null);
+            setOpenFriend(null);
+            setDuelTarget(undefined);
+        }
+        return isClosed;
+    };
+
     const run = async (label, action, success) => {
         setBusy(label);
         setMessage(null);
@@ -104,6 +118,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
             if (success) setMessage({ ok: true, text: typeof success === "function" ? success(result) : success });
             return result;
         } catch (failure) {
+            checkClosed();
             setMessage({ ok: false, text: failure.message });
             return null;
         } finally {
@@ -114,11 +129,12 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
     useEffect(() => {
         if (!client || !isLoggedIn) return;
         setError("");
+        if (checkClosed()) return;
         client.me().then((result) => {
             setData(result);
             announceShare(result);
             loadDuels();
-        }).catch((failure) => setError(failure.message));
+        }).catch((failure) => { if (!checkClosed()) setError(failure.message); });
     }, [client, isLoggedIn, reload]);
 
     // Les messages s'effacent tout seuls.
@@ -144,7 +160,7 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                     setMessage({ ok: true, text: `${accepted.map((person) => person.name).join(", ")} ${accepted.length > 1 ? "ont" : "a"} accepté ta demande` });
                 }
                 setData(result);
-            }).catch(() => {});
+            }).catch(checkClosed);
             loadDuels();
         };
         const timer = setInterval(refresh, 15000);
@@ -210,6 +226,11 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
     const setShare = (field, value) => run("share", () => client.settings({ ...profile.share, [field]: value }))
         .then((result) => announceShare(result, value));
 
+    const deleteProfile = () => run("delete", () => client.deleteProfile(), "Profil Amis supprimé.").then((result) => {
+        setConfirmDelete(false);
+        if (result) checkClosed();
+    });
+
     const handleScannedQr = (text) => {
         // Le QR code contient l'URL complète (ex: https://…/app/friends?ami=CODE).
         // On extrait le code du paramètre "ami" si présent, sinon on utilise le texte brut.
@@ -256,7 +277,13 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                         <button type="button" className="fr-button primary" onClick={() => setReload((value) => value + 1)}>Réessayer</button>
                     </div>
                 )}
-                {!data && !error && <section className="fr-card skeleton" />}
+                {closed && (
+                    <div className="fr-error-box">
+                        <p className="fr-empty">Tu n'as pas de profil Amis actif sur cet appareil. En ouvrir un te donne un code ami et partage ton emploi du temps avec les amis que tu acceptes.</p>
+                        <button type="button" className="fr-button primary" onClick={() => { reopenFriends(account.id); setReload((value) => value + 1); }}>Ouvrir mon profil Amis</button>
+                    </div>
+                )}
+                {!data && !error && !closed && <section className="fr-card skeleton" />}
 
 
                 {profile && (
@@ -390,6 +417,25 @@ export default function Friends({ account, token, token2fa, setToken, isLoggedIn
                                 <Switch id="fr-share-timetable" label="Emploi du temps" checked={profile.share.timetable} onChange={(event) => setShare("timetable", event.target.checked)} disabled={busy === "share"} />
                                 <Switch id="fr-share-grades" label="Moyennes" checked={profile.share.grades} onChange={(event) => setShare("grades", event.target.checked)} disabled={busy === "share"} />
                             </div>
+                        </section>
+
+                        {/* Suppression du profil */}
+                        <section className="fr-card" style={{ "--order": 6 }}>
+                            <h2 className="fr-card-title">Supprimer mon profil</h2>
+                            {confirmDelete ? (
+                                <div className="fr-confirm">
+                                    <p className="fr-hint">Ton code, tes amis, tes partages, tes points, et tes estimations et notes de duel seront effacés du serveur, pour tous tes appareils. C'est définitif.</p>
+                                    <div className="fr-actions">
+                                        <button type="button" className="fr-button" onClick={() => setConfirmDelete(false)}>Annuler</button>
+                                        <button type="button" className="fr-button danger-solid" disabled={busy !== ""} onClick={deleteProfile}>Supprimer définitivement</button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <>
+                                    <p className="fr-hint">Ton compte EcoleDirecte n'est pas touché.</p>
+                                    <button type="button" className="fr-button danger" disabled={busy !== ""} onClick={() => setConfirmDelete(true)}>Supprimer mon profil Amis</button>
+                                </>
+                            )}
                         </section>
                     </>
                 )}
